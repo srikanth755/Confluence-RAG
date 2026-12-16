@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     aws_s3_bucket_name:str=''
     bedrock_embedding_model:str='amazon.titan-embed-text-v2:0'
     bedrock_chat_model:str='amazon.nova-lite-v1:0'
-    embed_bedrock_embedding_model_dimension:int=1024
+    bedrock_embedding_model_dimension:int=1024
     max_upload_bytes:int=10485760
     pinecone_api_key:str=''
     pinecone_index_name:str='atlas-enterprise-ai-index'
@@ -22,6 +22,12 @@ class Settings(BaseSettings):
     min_relevance:float=0.25
     hitl_enabled:bool=True
     memory_turns:int=6
+    server_address:str=''
+    port:int=5432
+    name:str=''
+    db_name:str=''
+    db_username:str=''  # not USERNAME: Windows sets that variable itself
+    password:str=''
 
 
 @lru_cache
