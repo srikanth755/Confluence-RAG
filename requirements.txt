@@ -13,4 +13,13 @@ pinecone>=5,<9
 python-dotenv==1.0.1
 
 #  observability 
-glassflow-rius>=1.0,<2.0
+# glassflow-rius>=1.0,<2.0
+
+# observability (OpenTelemetry)
+opentelemetry-api==1.46.1
+opentelemetry-sdk==1.46.1
+opentelemetry-exporter-otlp-proto-http==1.46.1
+opentelemetry-instrumentation-fastapi==0.67b1
+opentelemetry-instrumentation-httpx==0.67b1
+opentelemetry-instrumentation-psycopg==0.67b1
+opentelemetry-instrumentation-botocore==0.67b1
