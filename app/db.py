@@ -2,6 +2,7 @@
 import time
 from contextlib import contextmanager
 from functools import lru_cache
+import json
 
 import psycopg
 from psycopg.conninfo import make_conninfo
@@ -84,6 +85,10 @@ def get_connection():
     except (PoolTimeout, psycopg.Error) as exc:
         print(f"[ERROR] Database operation failed: {exc}")
         raise  # the caller decides how to respond
+
+def audit(conn, actor, tenant, action, detail):
+    conn.execute('INSERT INTO audit_events (actor,tenant_id,action,detail) VALUES (%s,%s,%s,%s)',
+                 (actor, tenant, action, json.dumps(detail)))
 
 
 def close_pool() -> None:

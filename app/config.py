@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     db_name:str=''
     db_username:str=''  # not USERNAME: Windows sets that variable itself
     password:str=''
+    confluence_base_url:str=''
+    confluence_email:str=''
+    confluence_api_token:str=''
 
 
 @lru_cache
