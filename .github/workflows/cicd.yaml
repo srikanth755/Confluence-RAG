@@ -324,24 +324,34 @@ jobs:
         run: |
           set -euo pipefail
 
-          sleep 10
+          # Liveness: the container is up and the web server answers.
+          for i in $(seq 1 12); do
+            if curl --fail --silent http://127.0.0.1:8000/health/live > /dev/null; then
+              break
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' confluence-rag)" != "true" ]; then
+              echo "::error::Container is not running"
+              docker logs --tail 100 confluence-rag
+              exit 1
+            fi
+            sleep 5
+          done
 
-          if ! docker inspect \
-            -f '{{.State.Running}}' \
-            confluence-rag | grep -qx true; then
+          # Readiness: the app can reach PostgreSQL. Show the real response on failure.
+          for i in $(seq 1 6); do
+            CODE=$(curl --silent --output /tmp/ready.json --write-out '%{http_code}' \
+              --max-time 60 http://127.0.0.1:8000/health/ready || true)
+            if [ "$CODE" = "200" ]; then
+              echo "Confluence RAG deployed successfully"
+              exit 0
+            fi
+            echo "Readiness attempt $i returned HTTP $CODE: $(cat /tmp/ready.json 2>/dev/null)"
+            sleep 5
+          done
 
-            echo "::error::Container is not running"
-            docker logs --tail 100 confluence-rag
-            exit 1
-          fi
-
-          curl --fail --silent --show-error \
-            --retry 5 \
-            --retry-delay 3 \
-            http://127.0.0.1:8000/health/ready \
-            > /dev/null
-
-          echo "Confluence RAG deployed successfully"
+          echo "::error::App is running but /health/ready failed (database unreachable?)"
+          docker logs --tail 100 confluence-rag
+          exit 1
 
       # ----------------------------------------
       # CLEANUP
