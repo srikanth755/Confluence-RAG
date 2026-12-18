@@ -2,6 +2,7 @@
 
 Usage (from anywhere): python scripts/init_db.py
 """
+
 import os
 import sys
 from pathlib import Path
