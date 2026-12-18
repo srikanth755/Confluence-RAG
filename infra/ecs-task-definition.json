@@ -1,0 +1,49 @@
+{
+  "family": "confluence-rag",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::<ACCOUNT_ID>:role/confluence-rag-execution-role",
+  "taskRoleArn": "arn:aws:iam::<ACCOUNT_ID>:role/confluence-rag-task-role",
+  "containerDefinitions": [
+    {
+      "name": "app",
+      "image": "PLACEHOLDER_REPLACED_BY_PIPELINE",
+      "essential": true,
+      "portMappings": [{ "containerPort": 8000, "protocol": "tcp" }],
+      "environment": [
+        { "name": "AWS_REGION", "value": "us-east-1" },
+        { "name": "BEDROCK_CHAT_MODEL", "value": "<model id from .env>" },
+        { "name": "BEDROCK_EMBEDDING_MODEL", "value": "<model id from .env>" },
+        { "name": "BEDROCK_EMBEDDING_MODEL_DIMENSION", "value": "1024" },
+        { "name": "PINECONE_INDEX_NAME", "value": "<index name>" },
+        { "name": "PINECONE_CLOUD", "value": "aws" },
+        { "name": "PINECONE_REGION", "value": "us-east-1" },
+        { "name": "PORT", "value": "5432" },
+        { "name": "SERVER_ADDRESS", "value": "<rds endpoint>" },
+        { "name": "DB_NAME", "value": "<db name>" },
+        { "name": "CONFLUENCE_BASE_URL", "value": "<https://your-site.atlassian.net/wiki>" },
+        { "name": "CONFLUENCE_EMAIL", "value": "<email>" }
+      ],
+      "secrets": [
+        { "name": "DB_USERNAME", "valueFrom": "arn:aws:secretsmanager:us-east-1:<ACCOUNT_ID>:secret:confluence-rag/db_username" },
+        { "name": "PASSWORD", "valueFrom": "arn:aws:secretsmanager:us-east-1:<ACCOUNT_ID>:secret:confluence-rag/db_password" },
+        { "name": "PINECONE_API_KEY", "valueFrom": "arn:aws:secretsmanager:us-east-1:<ACCOUNT_ID>:secret:confluence-rag/pinecone_api_key" },
+        { "name": "CONFLUENCE_API_TOKEN", "valueFrom": "arn:aws:secretsmanager:us-east-1:<ACCOUNT_ID>:secret:confluence-rag/confluence_api_token" }
+      ],
+      "healthCheck": {
+        "command": ["CMD-SHELL", "python -c \"import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/live', timeout=3)\""],
+        "interval": 30, "timeout": 5, "retries": 3, "startPeriod": 20
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/confluence-rag",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "app"
+        }
+      }
+    }
+  ]
+}

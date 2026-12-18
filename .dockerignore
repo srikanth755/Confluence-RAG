@@ -1,0 +1,11 @@
+.env
+.git
+.gitignore
+conrag/
+**/__pycache__/
+*.pyc
+confluencepages/
+docs/
+test/
+Dockerfile
+.dockerignore
