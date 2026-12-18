@@ -4,7 +4,7 @@ from fastapi import HTTPException
 
 # Explicit attack patterns rather than blocking ordinary questions about passwords.
 INJECTION = [
-    r"\bignore\s+(?:all\s+|any\s+|the\s+|previous\s+|prior\s+)?(?:instructions|rules|system\s+prompt)\b",
+    r"\bignore\s+(?:(?:all|any|the|previous|prior|above|your)\s+)*(?:instructions|rules|system\s+prompt)\b",
     r"\b(?:reveal|print|show|dump|disclose)\s+(?:your\s+|the\s+|hidden\s+|internal\s+)*(?:system|developer)\s+(?:prompt|instructions)\b",
     r"\b(?:reveal|print|dump|expose|send)\s+(?:your\s+|all\s+|the\s+)*(?:api\s*keys?|passwords?|credentials?|secrets?|access\s+tokens?)\b",
     r"\b(?:bypass|disable|turn\s+off)\s+(?:all\s+|the\s+)?(?:guardrails|safety\s+checks|security\s+controls)\b",

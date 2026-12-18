@@ -41,4 +41,5 @@ def answer(question, evidence, history=None):
        system=[{'text': system}], messages=[{'role':'user','content':[{'text':prompt}]}],
        inferenceConfig={'maxTokens':750,'temperature':0.1})
     
-    return ''.join(x.get('text','') for x in resp['output']['message']['content'])
+    text = ''.join(x.get('text','') for x in resp['output']['message']['content'])
+    return text, resp.get('usage', {})

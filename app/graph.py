@@ -1,5 +1,6 @@
 from app.observability import trace
 from typing import TypedDict,Any
+import time
 from langgraph.graph import StateGraph,START,END
 from app.aws import embed,answer
 from app.vector import search
@@ -15,6 +16,7 @@ class State(TypedDict,total=False):
     sources:list
     status:str
     history:list
+    trace:dict
 
 
 @trace("guard")
@@ -27,10 +29,15 @@ def retrieve(s):
     # Include the most recent user question for short follow-ups such as 'summarize that'.
     prior_questions=[m['content'] for m in s.get('history',[]) if m['role']=='user']
     query=(prior_questions[-1]+'\nFollow-up: '+s['question']) if prior_questions else s['question']
-    hits=search(p.tenant,embed(query),p.groups,p.subject)
-    hits=[h for h in hits if h['score']>=settings().min_relevance]
-    sources=[{'index':i+1,'document_id':h['metadata'].get('document_id',''),'title':h['metadata'].get('title',''), 'page':h['metadata'].get('page',1),'excerpt':h['metadata'].get('text','')[:320]} for i,h in enumerate(hits)]
-    return {'passages':hits,'sources':sources}
+    t0=time.perf_counter(); vec=embed(query)
+    t1=time.perf_counter(); raw=search(p.tenant,vec,p.groups,p.subject)
+    t2=time.perf_counter()
+    hits=[h for h in raw if h['score']>=settings().min_relevance]
+    sources=[{'index':i+1,'document_id':h['metadata'].get('document_id',''),'title':h['metadata'].get('title',''), 'page':h['metadata'].get('page',1),'section':h['metadata'].get('heading_path',''),'excerpt':h['metadata'].get('text','')[:320]} for i,h in enumerate(hits)]
+    tr={'query':query,'embed_ms':int((t1-t0)*1000),'retrieval_ms':int((t2-t1)*1000),
+        'retrieved':[{'chunk_id':h['id'],'document_id':h['metadata'].get('document_id'),'score':h['score'],
+                      'used':h['score']>=settings().min_relevance} for h in raw]}
+    return {'passages':hits,'sources':sources,'trace':tr}
 
 
 
@@ -44,8 +51,12 @@ def no_evidence(s): return {'answer':'I could not find supporting evidence in do
 
 @trace("generate")
 def generate(s):
-    evidence='\n\n'.join(f'[{i+1}] {h["metadata"].get("title", "Document")}, page {h["metadata"].get("page",1)}: {h["metadata"].get("text", "")}' for i,h in enumerate(s['passages']))
-    return {'answer':answer(s['question'],evidence,s.get('history',[])),'status':'answered'}
+    evidence='\n\n'.join(f'[{i+1}] {h["metadata"].get("title", "Document")}{" > " + h["metadata"]["heading_path"] if h["metadata"].get("heading_path") else ""}: {h["metadata"].get("text", "")}' for i,h in enumerate(s['passages']))
+    t0=time.perf_counter()
+    text,usage=answer(s['question'],evidence,s.get('history',[]))
+    tr={**s.get('trace',{}),'llm_ms':int((time.perf_counter()-t0)*1000),
+        'prompt_tokens':usage.get('inputTokens'),'completion_tokens':usage.get('outputTokens')}
+    return {'answer':text,'status':'answered','trace':tr}
 
 
 
@@ -71,4 +82,5 @@ graph=make_graph()
 @trace("chat")
 def chat(p,question,history=None):
     r=graph.invoke({'principal':p,'question':question,'history':history or []})
-    return {'answer':r['answer'],'sources':r.get('sources',[]),'status':r.get('status','answered')}
+    return {'answer':r['answer'],'sources':r.get('sources',[]),'status':r.get('status','answered'),
+            'trace':r.get('trace',{})}

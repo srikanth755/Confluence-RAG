@@ -22,7 +22,11 @@ except ImportError as exc:
     )
 
 SCHEMA_FILE = ROOT / "infra" / "schema.sql"
-EXPECTED_TABLES = ("user_inputs",)
+SCHEMA = "rag"
+EXPECTED_TABLES = (
+    "ingestion_runs", "documents", "chunks", "users", "conversations", "messages",
+    "user_memories", "query_traces", "retrieved_chunks", "feedback",
+)
 
 
 def read_schema() -> str:
@@ -36,17 +40,31 @@ def read_schema() -> str:
     return sql
 
 
+def missing_tables(conn) -> list[str]:
+    """Return the expected tables that do not exist yet."""
+    return [t for t in EXPECTED_TABLES
+            if not conn.execute("SELECT to_regclass(%s) IS NOT NULL AS found",
+                                (f"{SCHEMA}.{t}",)).fetchone()["found"]]
+
+
 def apply_schema(sql: str) -> None:
-    """Apply and verify the schema in one transaction."""
+    """Apply the schema once, then verify. schema.sql is not re-runnable (plain CREATE TYPE/TABLE),
+    so an already-complete database is left untouched."""
     with get_connection() as conn:
-        conn.execute(sql)
+        missing = missing_tables(conn)
+        if not missing:
+            print("[OK] Schema already present, nothing to apply")
+        elif len(missing) < len(EXPECTED_TABLES):
+            raise RuntimeError(f"Schema is partly applied (missing: {', '.join(missing)}). "
+                               "Fix or drop the rag schema manually before re-running.")
+        else:
+            conn.execute(sql)
+            print("[OK] Schema applied")
+        missing = missing_tables(conn)
+        if missing:
+            raise RuntimeError(f"Tables were not created: {', '.join(missing)}")
         for table in EXPECTED_TABLES:
-            row = conn.execute(
-                "SELECT to_regclass(%s) IS NOT NULL AS found", (table,)
-            ).fetchone()
-            if not row["found"]:
-                raise RuntimeError(f"Table {table!r} was not created")
-            print(f"[OK] Table verified: {table}")
+            print(f"[OK] Table verified: {SCHEMA}.{table}")
 
 
 def main() -> int:

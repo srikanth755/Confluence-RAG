@@ -6,6 +6,7 @@ Usage (from Confluence-RAG):
 import hashlib
 import json
 import logging
+import re
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -21,7 +22,8 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(mess
 log = logging.getLogger('confluence.worker')
 
 DEFAULT_TENANT = 'default'
-CHUNK_SIZE, CHUNK_OVERLAP = 1200, 180
+CHUNK_SIZE, CHUNK_OVERLAP = 1200, 180   # max chars per chunk / overlap used only when one section is split
+_HEADING_TAGS = {'h1': 1, 'h2': 2, 'h3': 3, 'h4': 4, 'h5': 5, 'h6': 6}
 _BLOCK_TAGS = {'p', 'div', 'br', 'li', 'tr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
                'table', 'ul', 'ol', 'pre', 'blockquote'}
 _SKIP_TAGS = {'script', 'style', 'head'}
@@ -53,13 +55,103 @@ def html_to_text(html_text: str) -> str:
     return ' '.join(''.join(parser.parts).split())
 
 
-def chunks(text, size=CHUNK_SIZE, overlap=CHUNK_OVERLAP):
-    text = ' '.join(text.split())
-    pos = 0
-    while pos < len(text):
-        yield text[pos:pos + size]
-        if pos + size >= len(text): break
-        pos += size - overlap
+class _SectionExtractor(HTMLParser):
+    """Walks the page and groups text under the heading hierarchy (h1..h6).
+
+    Produces sections: {'path': [h1, h2, ...], 'level': int, 'text': str}. Paragraph breaks are kept as '\\n'.
+    """
+    def __init__(self, title: str):
+        super().__init__()
+        self.title = title
+        self.stack = []            # [(level, heading text)]
+        self.sections = []
+        self._buf, self._skip, self._h = [], 0, None   # _h = [level, parts] while inside a heading tag
+        self._cur = {'path': [], 'level': 0}
+
+    def _flush(self):
+        text = re.sub(r'[ \t]+', ' ', ''.join(self._buf))
+        text = '\n'.join(l.strip() for l in text.split('\n') if l.strip())
+        if text: self.sections.append({**self._cur, 'text': text})
+        self._buf = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in _SKIP_TAGS: self._skip += 1
+        elif tag in _HEADING_TAGS:
+            self._flush()
+            self._h = [_HEADING_TAGS[tag], []]
+        elif tag in _BLOCK_TAGS: self._buf.append('\n')
+        elif tag == 'img':
+            alt = dict(attrs).get('alt')
+            if alt: self._buf.append(f' [image: {alt}] ')
+
+    def handle_endtag(self, tag):
+        if tag in _SKIP_TAGS: self._skip = max(0, self._skip - 1)
+        elif tag in _HEADING_TAGS and self._h:
+            level, parts = self._h
+            self._h = None
+            name = ' '.join(''.join(parts).split())
+            if name:
+                while self.stack and self.stack[-1][0] >= level: self.stack.pop()
+                self.stack.append((level, name))
+                self._cur = {'path': [n for _, n in self.stack], 'level': level}
+        elif tag in _BLOCK_TAGS: self._buf.append('\n')
+
+    def handle_data(self, data):
+        if self._skip: return
+        (self._h[1] if self._h else self._buf).append(data)
+
+    def result(self):
+        self._flush()
+        for sec in self.sections:                     # text before the first heading belongs to the page itself
+            if not sec['path']: sec['path'] = [self.title]
+        return self.sections
+
+
+def html_to_sections(html_text: str, title: str = '') -> list:
+    parser = _SectionExtractor(title)
+    parser.feed(html_text)
+    return parser.result()
+
+
+def _split_text(text, size, overlap):
+    """Split one oversized section on paragraph, then sentence, then word boundaries."""
+    units = []
+    for para in text.split('\n'):
+        if len(para) <= size: units.append(para)
+        else: units += [x for x in re.split(r'(?<=[.!?])\s+', para) if x]
+    out, cur = [], ''
+    for u in units:
+        while len(u) > size:                           # single sentence longer than a chunk: cut at a space
+            cut = u.rfind(' ', 0, size) or size
+            if cut <= 0: cut = size
+            if cur: out.append(cur); cur = ''
+            out.append(u[:cut]); u = u[cut:].lstrip()
+        if cur and len(cur) + 1 + len(u) > size:
+            out.append(cur); cur = ''
+        cur = f'{cur}\n{u}' if cur else u
+    if cur: out.append(cur)
+    if overlap:                                        # prepend the tail of the previous chunk, on a word boundary
+        for i in range(len(out) - 1, 0, -1):
+            tail = out[i - 1][-overlap:]
+            if ' ' in tail and out[i - 1][-overlap - 1:-overlap].strip(): tail = tail.split(' ', 1)[1]
+            out[i] = f'{tail.strip()}\n{out[i]}'
+    return out
+
+
+def section_chunks(sections, size=CHUNK_SIZE, overlap=CHUNK_OVERLAP):
+    """One chunk per section; sections longer than `size` are split. Sections never share a chunk."""
+    for sec in sections:
+        path = sec['path']
+        meta = {'heading_path': ' > '.join(path), 'heading_level': sec['level'],
+                'section': path[0], 'subsection': path[1] if len(path) > 1 else '',
+                'section_depth': len(path)}
+        pieces = [sec['text']] if len(sec['text']) <= size else _split_text(sec['text'], size, overlap)
+        for n, piece in enumerate(pieces):
+            yield {**meta, 'part': n + 1, 'parts': len(pieces), 'text': piece}
+
+
+def part_meta(part):
+    return {k: v for k, v in part.items() if k != 'text'}
 
 
 def _sha256(text: str) -> str:
@@ -91,7 +183,7 @@ def ingest_html_file(html_path, details: dict, tenant: str = DEFAULT_TENANT, for
                    pinecone_index, pinecone_namespace, docs_seen)
                VALUES ('manual', %s, %s, %s::jsonb, %s, %s, 1) RETURNING run_id''',
             (s.bedrock_embedding_model, s.bedrock_embedding_model_dimension,
-             json.dumps({'strategy': 'fixed', 'size': CHUNK_SIZE, 'overlap': CHUNK_OVERLAP}),
+             json.dumps({'strategy': 'section', 'size': CHUNK_SIZE, 'overlap': CHUNK_OVERLAP}),
              s.pinecone_index_name, namespace)).fetchone()['run_id']
         doc_id = conn.execute(
             '''INSERT INTO rag.documents(confluence_page_id, space_key, title, url, source_file,
@@ -109,7 +201,8 @@ def ingest_html_file(html_path, details: dict, tenant: str = DEFAULT_TENANT, for
              content_hash, len(text), run_id)).fetchone()['document_id']
 
     try:
-        parts = list(chunks(text))
+        parts = list(section_chunks(html_to_sections(Path(html_path).read_text(encoding='utf-8'), details['title'])))
+        if not parts: raise ValueError(f'No extractable text in {html_path}')
         base_meta = {'document_id': str(doc_id), 'confluence_page_id': page_id,
                      'space_key': details['space_key'], 'title': details['title'],
                      'url': details['url'], 'author': details['author'] or '',
@@ -119,9 +212,12 @@ def ingest_html_file(html_path, details: dict, tenant: str = DEFAULT_TENANT, for
         vectors, rows = [], []
         for i, part in enumerate(parts):
             chunk_id = f'{page_id}#{i:04d}'
-            vectors.append({'id': chunk_id, 'values': embed(part),
-                            'metadata': {**base_meta, 'chunk_index': i, 'text': part}})
-            rows.append((chunk_id, doc_id, i, part, _sha256(part), s.bedrock_embedding_model, namespace, run_id))
+            body = part['text']
+            # Embed with the heading path in front so the vector carries the section context.
+            vectors.append({'id': chunk_id, 'values': embed(f"{details['title']} > {part['heading_path']}\n\n{body}"),
+                            'metadata': {**base_meta, 'chunk_index': i, 'text': body, **part_meta(part)}})
+            rows.append((chunk_id, doc_id, i, part['heading_path'], body, _sha256(body),
+                         s.bedrock_embedding_model, namespace, run_id))
         # Keep batches small; Pinecone metadata must fit the index's limits.
         for i in range(0, len(vectors), 50): upsert(tenant, vectors[i:i + 50])
 
@@ -133,8 +229,8 @@ def ingest_html_file(html_path, details: dict, tenant: str = DEFAULT_TENANT, for
             conn.execute('DELETE FROM rag.chunks WHERE document_id=%s', (doc_id,))
             with conn.cursor() as cur:
                 cur.executemany(
-                    '''INSERT INTO rag.chunks(chunk_id, document_id, chunk_index, content, content_hash,
-                           embedding_model, pinecone_namespace, run_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)''', rows)
+                    '''INSERT INTO rag.chunks(chunk_id, document_id, chunk_index, heading_path, content, content_hash,
+                           embedding_model, pinecone_namespace, run_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)''', rows)
             conn.execute("UPDATE rag.documents SET status='ingested', chunk_count=%s, ingested_at=now() "
                          "WHERE document_id=%s", (len(parts), doc_id))
             conn.execute("UPDATE rag.ingestion_runs SET status='succeeded', docs_changed=1, chunks_upserted=%s, "

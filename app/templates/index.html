@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Confluence RAG</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Confluence RAG</h1>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-view="chat" role="tab">Chat</button>
+      <button class="tab" data-view="documents" role="tab">Documents</button>
+      <button class="tab" data-view="metrics" role="tab">Metrics</button>
+    </nav>
+    <span class="region" title="AWS region">{{ region }}</span>
+    <span id="health" class="health" title="Database status">&#9679;</span>
+  </header>
+
+  <main>
+    <!-- CHAT -->
+    <section id="view-chat" class="view active">
+      <div class="chat-toolbar">
+        <span id="conv-label" class="muted">New conversation</span>
+        <button id="new-chat" class="btn small">New chat</button>
+      </div>
+      <div id="chat-log" class="chat-log" aria-live="polite">
+        <div class="empty muted">Ask a question about your ingested Confluence pages.</div>
+      </div>
+      <form id="chat-form" class="chat-form">
+        <textarea id="question" rows="2" minlength="3" maxlength="2000" required
+                  placeholder="Ask a question… (Enter to send, Shift+Enter for newline)"></textarea>
+        <button id="send" class="btn primary" type="submit">Send</button>
+      </form>
+    </section>
+
+    <!-- DOCUMENTS -->
+    <section id="view-documents" class="view">
+      <form id="ingest-form" class="card row">
+        <label for="page-id">Confluence page ID</label>
+        <input id="page-id" inputmode="numeric" pattern="\d{1,20}" placeholder="e.g. 1736941" required>
+        <label class="inline"><input type="checkbox" id="force"> Force re-ingest</label>
+        <button class="btn primary" type="submit" id="ingest-btn">Ingest</button>
+        <span id="ingest-status" class="muted"></span>
+      </form>
+      <div class="card">
+        <div class="row between"><h2>Ingested documents</h2><button id="refresh-docs" class="btn small">Refresh</button></div>
+        <div class="table-wrap">
+          <table id="docs-table">
+            <thead><tr><th>Title</th><th>Page ID</th><th>Space</th><th>Status</th><th>Chunks</th><th>Version</th><th>Ingested</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- METRICS -->
+    <section id="view-metrics" class="view">
+      <div class="grid">
+        <div class="card"><h2>Documents by status</h2><div id="m-docs" class="stats"></div></div>
+        <div class="card"><h2>Feedback</h2><div id="m-fb" class="stats"></div></div>
+      </div>
+      <button id="refresh-metrics" class="btn small">Refresh</button>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

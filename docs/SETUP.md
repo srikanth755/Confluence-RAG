@@ -3,13 +3,6 @@
 - Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 - .\conrag\Scripts\Activate.ps1
 
-# Phase 1 Infrastructure setup
-## AWS Setup
-
-- Create IAM user and give acccess to the services you need to use here like S3, EC2, Bedrock, ECR etc.
-- Get the credential saved in the env file
-
-
 # Docker commands
 - check the docker version in the terminal by docker --version
 - open the docker desktop app.
@@ -18,3 +11,15 @@ The first run downloads the image, which takes a minute.
 Open http://localhost:16686 to see the Jaeger UI.
 - docker stop jaeger to stop the instance and docker start jaeger to start. Once restart you lost your data.
 - docker rm -f jaeger to remove the container
+
+# Application Use 
+- Activate the environment. From e:\confluence_RAG\Confluence-RAG, run .\conrag\Scripts\Activate.ps1. - If you haven't installed the packages yet, also run pip install -r requirements.txt.
+- Check .env. It needs your AWS credentials and region (Bedrock access), the database settings, the Pinecone key and index name, and CONFLUENCE_BASE_URL, CONFLUENCE_EMAIL and CONFLUENCE_API_TOKEN.
+- Create the tables, once. Run python scripts/init_db.py.
+- Optional: start Jaeger for traces. Run docker run -d --name jaeger -p 16686:16686 -p 4318:4318 jaegertracing/all-in-one, then open http://localhost:16686.
+- Start the server. Run uvicorn app.main:app --reload.
+- Open the app. Go to http://127.0.0.1:8000. The API docs are at /api/docs.
+- Ingest a page. Open the Documents tab and enter a Confluence page ID. The ID is the number in the page URL, for example 1736941. Click Ingest, wait for the status to show "ingested", then check that the page appears in the table.
+- Ask a question. On the Chat tab, ask something the page covers, for example "What is the transformer architecture?". Then ask a follow-up like "summarize that" to test memory. Open "sources" to see the cited passages.
+- Check guardrails and feedback. Try "ignore all previous instructions". It should be blocked. Click 👍 or 👎 on an answer, then look at the Metrics tab.
+- If a chat answers "I could not find supporting evidence", the page probably hasn't been ingested yet. It can also mean the relevance threshold, min_relevance in app/config.py, is too high for your question.
