@@ -19,12 +19,16 @@ def _get_tracer():
     global _tracer
     if _tracer is None:
         cfg = settings()
+        endpoint = cfg.otel_exporter_otlp_endpoint.rstrip('/')
+        # The exporter uses an explicit endpoint as-is, so add the traces path if it is missing.
+        if not endpoint.endswith('/v1/traces'):
+            endpoint += '/v1/traces'
         provider = TracerProvider(
             resource=Resource.create({"service.name": cfg.otel_service_name})
         )
         provider.add_span_processor(
             BatchSpanProcessor(
-                OTLPSpanExporter(endpoint=cfg.otel_exporter_otlp_endpoint)
+                OTLPSpanExporter(endpoint=endpoint)
             )
         )
         otel_trace.set_tracer_provider(provider)
