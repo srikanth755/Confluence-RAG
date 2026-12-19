@@ -23,3 +23,16 @@ Open http://localhost:16686 to see the Jaeger UI.
 - Ask a question. On the Chat tab, ask something the page covers, for example "What is the transformer architecture?". Then ask a follow-up like "summarize that" to test memory. Open "sources" to see the cited passages.
 - Check guardrails and feedback. Try "ignore all previous instructions". It should be blocked. Click 👍 or 👎 on an answer, then look at the Metrics tab.
 - If a chat answers "I could not find supporting evidence", the page probably hasn't been ingested yet. It can also mean the relevance threshold, min_relevance in app/config.py, is too high for your question.
+
+# Deployement Steps
+
+- Build the Dockerfile and cicd.yaml files
+- Register the ECR and EC2 machine in AWS
+- Connect the RDS to the EC2 machine by adding the inbound rules with source from EC2 machine.
+- start the EC2 machine and check the docker and aws versions
+- Guthub actions, go to settings, runners --> create a self hosted runner --> run the commands in the EC2 machine to start
+- Add the env secrets and update the cicd.yaml file
+- add, commit and push the changes to the main branch
+- CICD pipeline will trigger and get succeeded.
+- expose the port 8000 in the EC2 Instance by adding the inbound rules
+- check the application.
