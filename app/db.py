@@ -76,6 +76,7 @@ def get_pool() -> ConnectionPool:
             return pool
 
 
+
 @contextmanager
 def get_connection():
     """Yield a pooled connection; commits on success, rolls back on error."""
