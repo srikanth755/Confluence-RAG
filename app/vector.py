@@ -51,6 +51,46 @@ def index():
 def namespace(tenant):
     return 'tenant-' + tenant
 
+
+def _client():
+    s = settings()
+    if not s.pinecone_api_key:
+        raise RuntimeError("PINECONE_API_KEY is missing from .env")
+    return Pinecone(api_key=s.pinecone_api_key)
+
+
+def list_namespaces():
+    """Return namespace names in the configured index, with their vector counts."""
+    stats = index().describe_index_stats()
+    return [{'namespace': name, 'vector_count': ns.vector_count}
+            for name, ns in sorted((stats.namespaces or {}).items())]
+
+
+def list_indexes():
+    """Return the indexes available in the project the API key belongs to."""
+    return [{'name': i.name, 'dimension': i.dimension, 'metric': i.metric,
+             'host': i.host, 'ready': bool(i.status['ready'])}
+            for i in _client().list_indexes()]
+
+
+def list_projects():
+    """Return Pinecone projects.
+
+    A normal API key is scoped to a single project and cannot list others. Listing
+    projects needs the Admin API, so set PINECONE_CLIENT_ID / PINECONE_CLIENT_SECRET
+    (service account credentials). Without them, only the current project is
+    reachable, so an empty list is returned.
+    """
+    s = settings()
+    client_id = getattr(s, 'pinecone_client_id', None)
+    client_secret = getattr(s, 'pinecone_client_secret', None)
+    if not (client_id and client_secret):
+        log.warning('Pinecone admin credentials not configured; cannot list projects')
+        return []
+    from pinecone import Admin
+    admin = Admin(client_id=client_id, client_secret=client_secret)
+    return [{'id': p.id, 'name': p.name} for p in admin.project.list()]
+
 @trace("upsert")
 def upsert(tenant, records):
     return index().upsert(vectors=records, namespace=namespace(tenant))
@@ -59,10 +99,24 @@ def upsert(tenant, records):
 def search(tenant, vector, groups, owner, limit=5):
     acl = {'$or': [{'allowed_groups': {'$in': list(groups)}},
                    {'owner_sub': {'$eq': owner}}]}
-    result = index().query(vector=vector, top_k=limit, include_metadata=True,
+    # Over-fetch: some matches may be dropped below if their document isn't 'ingested'.
+    result = index().query(vector=vector, top_k=limit * 3, include_metadata=True,
                            namespace=namespace(tenant), filter=acl)
-    return [{'id': m.id, 'score': m.score, 'metadata': m.metadata or {}}
-            for m in result.matches]
+    hits = [{'id': m.id, 'score': m.score, 'metadata': m.metadata or {}} for m in result.matches]
+    return _only_ingested(hits)[:limit]
+
+
+def _only_ingested(hits):
+    """Keep only hits whose document is status='ingested' in Postgres (drops pending/failed/deleted)."""
+    from app.db import get_connection
+    doc_ids = list({h['metadata'].get('document_id') for h in hits if h['metadata'].get('document_id')})
+    if not doc_ids:
+        return []
+    with get_connection() as conn:
+        rows = conn.execute("SELECT document_id::text AS document_id FROM rag.documents "
+                            "WHERE status = 'ingested' AND document_id::text = ANY(%s)", (doc_ids,)).fetchall()
+    ok = {r['document_id'] for r in rows}
+    return [h for h in hits if h['metadata'].get('document_id') in ok]
 
 def delete_document(tenant, ids):
     if ids:

@@ -1,7 +1,7 @@
 import uuid
 from dataclasses import dataclass
-from pathlib import Path
-from fastapi import FastAPI, HTTPException, Request
+from pathlib import Path as FsPath
+from fastapi import FastAPI, HTTPException, Path, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -10,10 +10,11 @@ from app.config import settings
 from app.db import get_connection
 from app.guardrails import classify_input
 from app.memory import ensure_user, ensure_conversation, history, save_turn, save_trace, list_messages
+from app import vector
 from app.rag import chat
-from worker.ingest import DEFAULT_TENANT, ingest_page
+from worker.ingest import DEFAULT_TENANT, delete_page, ingest_page
 
-BASE = Path(__file__).resolve().parent
+BASE = FsPath(__file__).resolve().parent
 app = FastAPI(title='Confluence RAG', docs_url='/api/docs')
 app.mount('/static', StaticFiles(directory=BASE / 'static'), name='static')
 templates = Jinja2Templates(directory=BASE / 'templates')
@@ -74,6 +75,15 @@ def ingest(body: Ingest):
         raise HTTPException(502, 'Ingestion failed. Check server logs and document status.') from exc
 
 
+@app.delete('/api/documents/{page_id}')
+def delete_document_endpoint(page_id: str = Path(pattern=r'^\d{1,20}$')):
+    """Mark a page deleted and remove its vectors from Pinecone."""
+    try:
+        return delete_page(page_id, tenant=DEFAULT_TENANT)
+    except Exception as exc:
+        raise HTTPException(502, 'Delete failed. Check server logs.') from exc
+
+
 @app.get('/api/documents')
 def documents():
     with get_connection() as conn:
@@ -119,6 +129,61 @@ def feedback(body: Feedback):
                         SET rating=EXCLUDED.rating, reason=EXCLUDED.reason, comment=EXCLUDED.comment''',
                      (body.message_id, body.trace_id, user_id, body.rating, body.reason, body.comment))
     return {'saved': True}
+
+
+class VectorRecord(BaseModel):
+    id: str = Field(min_length=1, max_length=512)
+    values: list[float] = Field(min_length=1)
+    metadata: dict = Field(default_factory=dict)
+
+
+class UpsertBody(BaseModel):
+    tenant: str = Field(default=DEFAULT_TENANT, min_length=1, max_length=64)
+    records: list[VectorRecord] = Field(min_length=1, max_length=100)
+
+
+class SearchBody(BaseModel):
+    tenant: str = Field(default=DEFAULT_TENANT, min_length=1, max_length=64)
+    vector: list[float] = Field(min_length=1)
+    groups: list[str] = Field(default_factory=list)
+    owner: str = ''
+    limit: int = Field(default=5, ge=1, le=50)
+
+
+def _pinecone_call(fn, *args, **kwargs):
+    try:
+        return fn(*args, **kwargs)
+    except Exception as exc:
+        raise HTTPException(502, 'Pinecone request failed. Check server logs.') from exc
+
+
+@app.get('/api/pinecone/namespaces', tags=['pinecone'])
+def pinecone_namespaces():
+    return {'namespaces': _pinecone_call(vector.list_namespaces)}
+
+
+@app.get('/api/pinecone/indexes', tags=['pinecone'])
+def pinecone_indexes():
+    return {'indexes': _pinecone_call(vector.list_indexes)}
+
+
+@app.get('/api/pinecone/projects', tags=['pinecone'])
+def pinecone_projects():
+    return {'projects': _pinecone_call(vector.list_projects)}
+
+
+@app.post('/api/pinecone/upsert', tags=['pinecone'])
+def pinecone_upsert(body: UpsertBody):
+    records = [r.model_dump() for r in body.records]
+    result = _pinecone_call(vector.upsert, body.tenant, records)
+    return {'upserted_count': getattr(result, 'upserted_count', len(records)),
+            'namespace': vector.namespace(body.tenant)}
+
+
+@app.post('/api/pinecone/search', tags=['pinecone'])
+def pinecone_search(body: SearchBody):
+    hits = _pinecone_call(vector.search, body.tenant, body.vector, body.groups, body.owner, body.limit)
+    return {'namespace': vector.namespace(body.tenant), 'matches': hits}
 
 
 @app.get('/api/admin/metrics')

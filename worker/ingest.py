@@ -159,12 +159,15 @@ def _sha256(text: str) -> str:
 
 
 @trace("ingest_html_file")
-def ingest_html_file(html_path, details: dict, tenant: str = DEFAULT_TENANT, force: bool = False) -> dict:
+def ingest_html_file(html_path, details: dict, tenant: str = DEFAULT_TENANT, force: bool = False,
+                     trigger: str = 'manual') -> dict:
     """Chunk, embed and store one downloaded Confluence HTML page.
 
     `details` is the dict from worker.confluence (page id, space_key, title, url,
     confluence_version, author, labels).
     """
+    if trigger not in ('manual', 'scheduled', 'reindex'):
+        raise ValueError(f'Unknown ingestion trigger: {trigger}')
     s = settings()
     page_id = details['confluence_page_id']
     text = html_to_text(Path(html_path).read_text(encoding='utf-8'))
@@ -181,8 +184,8 @@ def ingest_html_file(html_path, details: dict, tenant: str = DEFAULT_TENANT, for
         run_id = conn.execute(
             '''INSERT INTO rag.ingestion_runs(trigger, embedding_model, embedding_dim, chunking_config,
                    pinecone_index, pinecone_namespace, docs_seen)
-               VALUES ('manual', %s, %s, %s::jsonb, %s, %s, 1) RETURNING run_id''',
-            (s.bedrock_embedding_model, s.bedrock_embedding_model_dimension,
+               VALUES (%s, %s, %s, %s::jsonb, %s, %s, 1) RETURNING run_id''',
+            (trigger, s.bedrock_embedding_model, s.bedrock_embedding_model_dimension,
              json.dumps({'strategy': 'section', 'size': CHUNK_SIZE, 'overlap': CHUNK_OVERLAP}),
              s.pinecone_index_name, namespace)).fetchone()['run_id']
         doc_id = conn.execute(
@@ -239,6 +242,11 @@ def ingest_html_file(html_path, details: dict, tenant: str = DEFAULT_TENANT, for
         return {'confluence_page_id': page_id, 'status': 'ingested', 'chunks': len(parts)}
     except Exception as exc:
         log.exception('Ingestion failed for page %s', page_id)
+        # Don't leave half-ingested vectors searchable (old chunks plus any new ones already upserted).
+        try:
+            _purge_chunks(tenant, doc_id, extra_ids=[v['id'] for v in locals().get('vectors', [])])
+        except Exception:
+            log.exception('Could not purge vectors for failed page %s', page_id)
         with get_connection() as conn:
             conn.execute("UPDATE rag.documents SET status='failed', last_error=%s WHERE document_id=%s",
                          (str(exc)[:1000], doc_id))
@@ -247,10 +255,37 @@ def ingest_html_file(html_path, details: dict, tenant: str = DEFAULT_TENANT, for
         raise
 
 
-def ingest_page(page_id: str, tenant: str = DEFAULT_TENANT, force: bool = False) -> dict:
+def _purge_chunks(tenant: str, doc_id, extra_ids=()) -> int:
+    """Delete a document's vectors from Pinecone and its rows from rag.chunks."""
+    with get_connection() as conn:
+        ids = {r['chunk_id'] for r in conn.execute(
+            'SELECT chunk_id FROM rag.chunks WHERE document_id=%s', (doc_id,)).fetchall()}
+        ids.update(extra_ids)
+        for i in range(0, len(ids), 100):
+            delete_document(tenant, list(ids)[i:i + 100])
+        conn.execute('DELETE FROM rag.chunks WHERE document_id=%s', (doc_id,))
+    return len(ids)
+
+
+def delete_page(page_id: str, tenant: str = DEFAULT_TENANT) -> dict:
+    """Mark a page deleted and remove its vectors so it can no longer be retrieved."""
+    with get_connection() as conn:
+        row = conn.execute('SELECT document_id FROM rag.documents WHERE confluence_page_id=%s',
+                           (page_id,)).fetchone()
+    if not row:
+        return {'confluence_page_id': page_id, 'status': 'not_found', 'chunks_deleted': 0}
+    removed = _purge_chunks(tenant, row['document_id'])
+    with get_connection() as conn:
+        conn.execute("UPDATE rag.documents SET status='deleted', chunk_count=0 WHERE document_id=%s",
+                     (row['document_id'],))
+    return {'confluence_page_id': page_id, 'status': 'deleted', 'chunks_deleted': removed}
+
+
+def ingest_page(page_id: str, tenant: str = DEFAULT_TENANT, force: bool = False,
+                trigger: str = 'manual') -> dict:
     """Download the Confluence page (HTML + attachments) and ingest it."""
     details = fetch_page(page_id)
-    return ingest_html_file(details['html_path'], details, tenant=tenant, force=force)
+    return ingest_html_file(details['html_path'], details, tenant=tenant, force=force, trigger=trigger)
 
 
 if __name__ == '__main__':

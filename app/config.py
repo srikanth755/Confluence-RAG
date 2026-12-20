@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     bedrock_embedding_model_dimension:int=1024
     max_upload_bytes:int=10485760
     pinecone_api_key:str=''
-    pinecone_index_name:str='atlas-enterprise-ai-index'
+    pinecone_index_name:str='confluence-rag-index'
     pinecone_cloud:str='aws'
     pinecone_region:str='us-east-1'
     pinecone_ready_timeout:int=180
@@ -22,12 +22,12 @@ class Settings(BaseSettings):
     min_relevance:float=0.25
     hitl_enabled:bool=True
     memory_turns:int=6
-    server_address:str=''
-    port:int=5432
-    name:str=''
-    db_name:str=''
-    db_username:str=''  # not USERNAME: Windows sets that variable itself
-    password:str=''
+    rds_server_address:str=''
+    rds_port:int=5432
+    rds_name:str=''
+    rds_db_name:str=''
+    rds_db_username:str=''  # not USERNAME: Windows sets that variable itself
+    rds_db_password:str=''
     confluence_base_url:str=''
     confluence_email:str=''
     confluence_api_token:str=''

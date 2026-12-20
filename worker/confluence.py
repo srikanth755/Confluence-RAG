@@ -70,6 +70,23 @@ def get_page_details(page_id: str) -> dict:
     }
 
 
+def list_all_page_ids() -> list[str]:
+    """IDs of every current (not trashed/archived) page, across all spaces the API token can see."""
+    base, auth = _config()
+    ids, start = [], 0
+    with httpx.Client(auth=auth, timeout=60, follow_redirects=True) as client:
+        while True:
+            r = client.get(f'{base}/rest/api/content',
+                           params={'type': 'page', 'status': 'current', 'start': start, 'limit': 100})
+            r.raise_for_status()
+            results = r.json().get('results', [])
+            if not results:
+                break
+            ids.extend(str(p['id']) for p in results)
+            start += len(results)
+    return ids
+
+
 def _safe_name(text: str, limit: int = 80) -> str:
     return re.sub(r'[^\w\- ]+', '', text).strip().replace(' ', '_')[:limit]
 

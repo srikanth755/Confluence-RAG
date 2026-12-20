@@ -1,0 +1,36 @@
+name: Scheduled Confluence Sync
+
+on:
+  schedule:
+    # Daily at 02:00 UTC. GitHub may delay scheduled runs by several minutes.
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Same group as cicd.yaml so a sync never runs while a deploy replaces the container.
+concurrency:
+  group: confluence-rag-deployment
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync Confluence pages
+    runs-on: [self-hosted, linux, x64, confluence-rag-ec2]
+    environment: production
+    timeout-minutes: 120
+
+    steps:
+      - name: Check container is running
+        run: |
+          set -euo pipefail
+          if [ "$(docker inspect -f '{{.State.Running}}' confluence-rag 2>/dev/null || echo false)" != "true" ]; then
+            echo "::error::Container confluence-rag is not running"
+            exit 1
+          fi
+
+      - name: Run sync inside the app container
+        run: |
+          set -euo pipefail
+          docker exec confluence-rag python -m worker.sync

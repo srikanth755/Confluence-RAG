@@ -11,7 +11,7 @@ from psycopg_pool import ConnectionPool, PoolTimeout
 
 from app.config import settings
 
-REQUIRED_SETTINGS = ("server_address", "db_name", "db_username", "password")
+REQUIRED_SETTINGS = ("rds_server_address", "rds_db_name", "rds_db_username", "rds_db_password")
 MAX_ATTEMPTS = 3
 RETRY_DELAY_SECONDS = 5
 CONNECT_TIMEOUT_SECONDS = 15
@@ -50,17 +50,17 @@ def get_pool() -> ConnectionPool:
     check_settings()
     s = settings()
     conninfo = make_conninfo(
-        host=s.server_address,
-        port=s.port,
-        dbname=s.db_name,
-        user=s.db_username,
-        password=s.password,
+        host=s.rds_server_address,
+        port=s.rds_port,
+        dbname=s.rds_db_name,
+        user=s.rds_db_username,
+        password=s.rds_db_password,
         sslmode="require",  # encrypt traffic to RDS
         connect_timeout=10,
     )
     for attempt in range(1, MAX_ATTEMPTS + 1):
         print(
-            f"Connecting to {s.db_name} at {s.server_address} "
+            f"Connecting to {s.rds_db_name} at {s.rds_server_address} "
             f"(attempt {attempt} of {MAX_ATTEMPTS})..."
         )
         try:
