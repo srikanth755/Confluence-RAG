@@ -18,7 +18,6 @@ jobs:
   sync:
     name: Sync Confluence pages
     runs-on: [self-hosted, linux, x64, confluence-rag-ec2]
-    environment: production
     timeout-minutes: 120
 
     steps:
