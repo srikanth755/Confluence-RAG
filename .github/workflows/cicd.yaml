@@ -265,11 +265,11 @@ jobs:
           PINECONE_READY_TIMEOUT: ${{ secrets.PINECONE_READY_TIMEOUT }}
 
           # PostgreSQL
-          SERVER_ADDRESS: ${{ secrets.RDS_SERVER_ADDRESS }}
-          PORT: ${{ secrets.RDS_PORT }}
-          DB_NAME: ${{ secrets.RDS_DB_NAME }}
-          DB_USERNAME: ${{ secrets.RDS_DB_USERNAME }}
-          PASSWORD: ${{ secrets.RDS_DB_PASSWORD }}
+          RDS_SERVER_ADDRESS: ${{ secrets.RDS_SERVER_ADDRESS }}
+          RDS_PORT: ${{ secrets.RDS_PORT }}
+          RDS_DB_NAME: ${{ secrets.RDS_DB_NAME }}
+          RDS_DB_USERNAME: ${{ secrets.RDS_DB_USERNAME }}
+          RDS_DB_PASSWORD: ${{ secrets.RDS_DB_PASSWORD }}
 
           # Confluence
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
