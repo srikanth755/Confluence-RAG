@@ -8,7 +8,18 @@ WORKDIR /app
 
 # Install dependencies first so this layer is cached until requirements change.
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+# CPU-only torch first (much smaller than the default CUDA build). Remove this line on GPU hosts.
+RUN pip install torch --index-url https://download.pytorch.org/whl/cpu \
+    && pip install -r requirements.txt
+
+# Bake the BGE models into the image so containers don't re-download ~4.5 GB on every start.
+# Build with --build-arg PRELOAD_MODELS=false to skip and mount a volume at /models instead.
+ARG PRELOAD_MODELS=true
+ENV MODEL_CACHE_DIR=/models
+RUN mkdir -p /models
+RUN if [ "$PRELOAD_MODELS" = "true" ]; then python -c "from huggingface_hub import snapshot_download as d; \
+d('BAAI/bge-m3', cache_dir='/models', allow_patterns=['*.json','*.txt','*.model','pytorch_model.bin','sentencepiece*','tokenizer*']); \
+d('BAAI/bge-reranker-v2-m3', cache_dir='/models', allow_patterns=['*.json','*.txt','*.model','model.safetensors','sentencepiece*','tokenizer*'])"; fi
 
 COPY app ./app
 COPY worker ./worker
@@ -16,7 +27,7 @@ COPY scripts ./scripts
 COPY infra ./infra
 
 # Run as a non-root user.
-RUN useradd --create-home appuser && chown -R appuser /app
+RUN useradd --create-home appuser && chown -R appuser /app /models
 USER appuser
 
 EXPOSE 8000

@@ -10,7 +10,7 @@ import re
 import sys
 from html.parser import HTMLParser
 
-from app.aws import embed
+from app.models import embed_batch, embedding_model_name
 from app.config import settings
 from app.db import get_connection
 from app.observability import trace
@@ -186,7 +186,7 @@ def ingest_html_file(s3_uri: str, details: dict, tenant: str = DEFAULT_TENANT, f
             '''INSERT INTO rag.ingestion_runs(trigger, embedding_model, embedding_dim, chunking_config,
                    pinecone_index, pinecone_namespace, docs_seen)
                VALUES (%s, %s, %s, %s::jsonb, %s, %s, 1) RETURNING run_id''',
-            (trigger, s.bedrock_embedding_model, s.bedrock_embedding_model_dimension,
+            (trigger, embedding_model_name(), s.bedrock_embedding_model_dimension,
              json.dumps({'strategy': 'section', 'size': CHUNK_SIZE, 'overlap': CHUNK_OVERLAP}),
              s.pinecone_index_name, namespace)).fetchone()['run_id']
         doc_id = conn.execute(
@@ -214,14 +214,16 @@ def ingest_html_file(s3_uri: str, details: dict, tenant: str = DEFAULT_TENANT, f
                      # Same ACL fields vector.search() filters on; Confluence has no per-page ACL here.
                      'owner_sub': '', 'allowed_groups': ['workspace']}
         vectors, rows = [], []
-        for i, part in enumerate(parts):
+        # Embed with the heading path in front so the vector carries the section context.
+        # One batched call is much faster than one call per chunk with the local model.
+        embeddings = embed_batch([f"{details['title']} > {p['heading_path']}\n\n{p['text']}" for p in parts])
+        for i, (part, values) in enumerate(zip(parts, embeddings)):
             chunk_id = f'{page_id}#{i:04d}'
             body = part['text']
-            # Embed with the heading path in front so the vector carries the section context.
-            vectors.append({'id': chunk_id, 'values': embed(f"{details['title']} > {part['heading_path']}\n\n{body}"),
+            vectors.append({'id': chunk_id, 'values': values,
                             'metadata': {**base_meta, 'chunk_index': i, 'text': body, **part_meta(part)}})
             rows.append((chunk_id, doc_id, i, part['heading_path'], body, _sha256(body),
-                         s.bedrock_embedding_model, namespace, run_id))
+                         embedding_model_name(), namespace, run_id))
         # Keep batches small; Pinecone metadata must fit the index's limits.
         for i in range(0, len(vectors), 50): upsert(tenant, vectors[i:i + 50])
 

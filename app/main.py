@@ -20,6 +20,17 @@ app.mount('/static', StaticFiles(directory=BASE / 'static'), name='static')
 templates = Jinja2Templates(directory=BASE / 'templates')
 
 
+@app.on_event('startup')
+def _warm_models():
+    """Load the BGE embedder/reranker in the background so the first request isn't slow."""
+    import logging, threading
+    from app.models import warmup
+    def run():
+        try: warmup()
+        except Exception: logging.getLogger(__name__).exception('Model warmup failed')
+    threading.Thread(target=run, daemon=True).start()
+
+
 @dataclass(frozen=True)
 class Principal:
     """Single-workspace demo identity. Matches the ACL fields written by worker.ingest."""

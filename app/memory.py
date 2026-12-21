@@ -4,6 +4,7 @@ import re
 import uuid
 from app.db import get_connection
 from app.config import settings
+from app.models import embedding_model_name
 
 DEMO_EXTERNAL_ID = 'demo-user'
 APP_VERSION = '0.1.0'
@@ -65,7 +66,7 @@ def save_trace(conversation_id, user_id, user_msg_id, assistant_msg_id, question
                 total_latency_ms,status,error_message,app_version)
                 VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING trace_id""",
                 (conversation_id, user_msg_id, assistant_msg_id, user_id, question, tr.get('query'),
-                 s.bedrock_embedding_model, s.pinecone_index_name, 'tenant-default', 5,
+                 embedding_model_name(), s.pinecone_index_name, 'tenant-default', s.reranker_top_n,
                  json.dumps({'allowed_groups': ['workspace']}), s.bedrock_chat_model,
                  tr.get('prompt_tokens'), tr.get('completion_tokens'), tr.get('embed_ms'), tr.get('retrieval_ms'),
                  tr.get('llm_ms'), total, ok_status, error, APP_VERSION)).fetchone()['trace_id']

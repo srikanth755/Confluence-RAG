@@ -12,6 +12,13 @@ pinecone>=5,<9
 
 python-dotenv==1.0.1
 
+# local embedder + reranker (BAAI/bge-m3, BAAI/bge-reranker-v2-m3)
+# CPU-only torch keeps the image small:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+FlagEmbedding>=1.3,<2
+torch>=2.2
+transformers>=4.44,<5
+
 #  observability 
 # glassflow-rius>=1.0,<2.0
 

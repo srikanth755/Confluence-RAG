@@ -2,7 +2,8 @@ from app.observability import trace
 from typing import TypedDict,Any
 import time
 from langgraph.graph import StateGraph,START,END
-from app.aws import embed,answer
+from app.aws import answer
+from app.models import embed,rerank
 from app.vector import search
 from app.config import settings
 from app.guardrails import check_input,check_output
@@ -30,13 +31,18 @@ def retrieve(s):
     prior_questions=[m['content'] for m in s.get('history',[]) if m['role']=='user']
     query=(prior_questions[-1]+'\nFollow-up: '+s['question']) if prior_questions else s['question']
     t0=time.perf_counter(); vec=embed(query)
-    t1=time.perf_counter(); raw=search(p.tenant,vec,p.groups,p.subject)
+    cfg=settings()
+    # Fetch a wide candidate set; the reranker narrows it to the best few.
+    t1=time.perf_counter(); raw=search(p.tenant,vec,p.groups,p.subject,limit=cfg.reranker_candidates if cfg.reranker_enabled else 5)
     t2=time.perf_counter()
-    hits=[h for h in raw if h['score']>=settings().min_relevance]
+    candidates=[h for h in raw if h['score']>=cfg.min_relevance]
+    hits=rerank(query,candidates,cfg.reranker_top_n) if cfg.reranker_enabled else candidates
+    t3=time.perf_counter()
+    used_ids={h['id'] for h in hits}
     sources=[{'index':i+1,'document_id':h['metadata'].get('document_id',''),'title':h['metadata'].get('title',''), 'page':h['metadata'].get('page',1),'section':h['metadata'].get('heading_path',''),'excerpt':h['metadata'].get('text','')[:320]} for i,h in enumerate(hits)]
-    tr={'query':query,'embed_ms':int((t1-t0)*1000),'retrieval_ms':int((t2-t1)*1000),
+    tr={'query':query,'embed_ms':int((t1-t0)*1000),'retrieval_ms':int((t2-t1)*1000),'rerank_ms':int((t3-t2)*1000),
         'retrieved':[{'chunk_id':h['id'],'document_id':h['metadata'].get('document_id'),'score':h['score'],
-                      'used':h['score']>=settings().min_relevance} for h in raw]}
+                      'used':h['id'] in used_ids} for h in raw]}
     return {'passages':hits,'sources':sources,'trace':tr}
 
 
