@@ -60,7 +60,7 @@ CREATE TABLE documents (
   space_key          text,
   title              text        NOT NULL,
   url                text,
-  source_file        text,                       -- original export filename, if loaded from files
+  source_file        text,                       -- s3://bucket/key of the stored page.html
   confluence_version int,                        -- page version number from Confluence
   author             text,
   labels             text[]      NOT NULL DEFAULT '{}',

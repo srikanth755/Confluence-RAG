@@ -12,15 +12,15 @@ import html
 import logging
 import re
 import sys
+import tempfile
 from pathlib import Path
 from urllib.parse import quote, unquote
 
 import httpx
 
 from app.config import settings
+from app.storage import page_prefix, s3_uri, upload_dir
 log = logging.getLogger('confluence.worker')
-
-PAGES_DIR = Path(__file__).resolve().parent.parent / 'confluencepages'
 
 
 def _config():
@@ -121,11 +121,10 @@ def download_attachments(page_id: str, dest_dir: Path) -> dict:
     return saved
 
 
-def download_page_html(page_id: str, title: str = '', dest_dir: Path = PAGES_DIR) -> Path:
-    """Download the page as an HTML file, plus its images/attachments, into dest_dir.
+def download_page_html(page_id: str, dest_dir: Path, title: str = '') -> Path:
+    """Download the page as dest_dir/page.html, plus its images/attachments in dest_dir/attachments/.
 
-    Attachments go in a '<page file name>_files' folder next to the HTML, and the
-    HTML links to them with relative paths so it opens offline.
+    The HTML links to attachments with relative paths, so the layout stays valid once uploaded to S3.
     """
     base, auth = _config()
     with httpx.Client(auth=auth, timeout=60, follow_redirects=True) as client:
@@ -136,15 +135,14 @@ def download_page_html(page_id: str, title: str = '', dest_dir: Path = PAGES_DIR
     body = data['body']['export_view']['value']
     page_title = title or data['title']
 
-    stem = f'{page_id}_{_safe_name(page_title)}' if _safe_name(page_title) else page_id
-    files_dir = dest_dir / f'{stem}_files'
+    files_dir = dest_dir / 'attachments'
     attachments = download_attachments(page_id, files_dir)
 
-    # Point attachment/thumbnail links at the local copies.
+    # Point attachment/thumbnail links at the copies stored next to the page.
     def relink(m):
         name = unquote(m.group('name'))
         if name in attachments:
-            return f'{m.group("attr")}="{quote(files_dir.name)}/{quote(attachments[name])}"'
+            return f'{m.group("attr")}="{files_dir.name}/{quote(attachments[name])}"'
         return m.group(0)
 
     body = re.sub(
@@ -156,16 +154,26 @@ def download_page_html(page_id: str, title: str = '', dest_dir: Path = PAGES_DIR
            f'<body>\n<h1>{html.escape(page_title)}</h1>\n{body}\n</body></html>\n')
 
     dest_dir.mkdir(parents=True, exist_ok=True)
-    path = dest_dir / f'{stem}.html'
+    path = dest_dir / 'page.html'
     path.write_text(doc, encoding='utf-8')
-    log.info('Saved %s (%d bytes, %d attachments)', path, path.stat().st_size, len(attachments))
+    log.info('Downloaded %s (%d bytes, %d attachments)', page_id, path.stat().st_size, len(attachments))
     return path
 
 
-def fetch_page(page_id: str) -> dict:
-    """Get the page details and save its HTML; details include an 'html_path' key."""
-    details = get_page_details(page_id)
-    details['html_path'] = str(download_page_html(page_id, details['title']))
+def fetch_page(page_id: str, tenant: str = 'default', details: dict | None = None) -> dict:
+    """Download the page (HTML + attachments) to a temp dir, upload it to S3 under a versioned
+    prefix, and return the details plus 's3_uri' (the page.html object) and 's3_prefix'.
+
+    Nothing is kept on local disk. Pass `details` if already fetched, to avoid a second API call.
+    """
+    details = details or get_page_details(page_id)
+    prefix = page_prefix(tenant, details['confluence_page_id'], details['confluence_version'])
+    with tempfile.TemporaryDirectory(prefix='confluence_') as tmp:
+        download_page_html(page_id, Path(tmp), details['title'])
+        keys = upload_dir(tmp, prefix)
+    log.info('Uploaded %d files to s3 prefix %s', len(keys), prefix)
+    details['s3_prefix'] = prefix
+    details['s3_uri'] = s3_uri(prefix + 'page.html')
     return details
 
 

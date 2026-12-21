@@ -9,14 +9,14 @@ import logging
 import re
 import sys
 from html.parser import HTMLParser
-from pathlib import Path
 
 from app.aws import embed
 from app.config import settings
 from app.db import get_connection
 from app.observability import trace
+from app.storage import delete_prefix, get_text, page_prefix
 from app.vector import delete_document, upsert
-from worker.confluence import fetch_page
+from worker.confluence import fetch_page, get_page_details
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
 log = logging.getLogger('confluence.worker')
@@ -159,19 +159,20 @@ def _sha256(text: str) -> str:
 
 
 @trace("ingest_html_file")
-def ingest_html_file(html_path, details: dict, tenant: str = DEFAULT_TENANT, force: bool = False,
+def ingest_html_file(s3_uri: str, details: dict, tenant: str = DEFAULT_TENANT, force: bool = False,
                      trigger: str = 'manual') -> dict:
-    """Chunk, embed and store one downloaded Confluence HTML page.
+    """Chunk, embed and store one Confluence HTML page that has been uploaded to S3.
 
-    `details` is the dict from worker.confluence (page id, space_key, title, url,
-    confluence_version, author, labels).
+    `s3_uri` points at the page.html object. `details` is the dict from worker.confluence
+    (page id, space_key, title, url, confluence_version, author, labels).
     """
     if trigger not in ('manual', 'scheduled', 'reindex'):
         raise ValueError(f'Unknown ingestion trigger: {trigger}')
     s = settings()
     page_id = details['confluence_page_id']
-    text = html_to_text(Path(html_path).read_text(encoding='utf-8'))
-    if not text: raise ValueError(f'No extractable text in {html_path}')
+    html_text = get_text(s3_uri)
+    text = html_to_text(html_text)
+    if not text: raise ValueError(f'No extractable text in {s3_uri}')
     content_hash = _sha256(text)
 
     with get_connection() as conn:
@@ -199,13 +200,13 @@ def ingest_html_file(html_path, details: dict, tenant: str = DEFAULT_TENANT, for
                    char_count=EXCLUDED.char_count, status='pending', last_error=NULL,
                    last_run_id=EXCLUDED.last_run_id
                RETURNING document_id''',
-            (page_id, details['space_key'], details['title'], details['url'], Path(html_path).name,
+            (page_id, details['space_key'], details['title'], details['url'], s3_uri,
              details['confluence_version'], details['author'], details['labels'],
              content_hash, len(text), run_id)).fetchone()['document_id']
 
     try:
-        parts = list(section_chunks(html_to_sections(Path(html_path).read_text(encoding='utf-8'), details['title'])))
-        if not parts: raise ValueError(f'No extractable text in {html_path}')
+        parts = list(section_chunks(html_to_sections(html_text, details['title'])))
+        if not parts: raise ValueError(f'No extractable text in {s3_uri}')
         base_meta = {'document_id': str(doc_id), 'confluence_page_id': page_id,
                      'space_key': details['space_key'], 'title': details['title'],
                      'url': details['url'], 'author': details['author'] or '',
@@ -275,6 +276,7 @@ def delete_page(page_id: str, tenant: str = DEFAULT_TENANT) -> dict:
     if not row:
         return {'confluence_page_id': page_id, 'status': 'not_found', 'chunks_deleted': 0}
     removed = _purge_chunks(tenant, row['document_id'])
+    delete_prefix(page_prefix(tenant, page_id))        # all stored versions of the page and its attachments
     with get_connection() as conn:
         conn.execute("UPDATE rag.documents SET status='deleted', chunk_count=0 WHERE document_id=%s",
                      (row['document_id'],))
@@ -283,9 +285,21 @@ def delete_page(page_id: str, tenant: str = DEFAULT_TENANT) -> dict:
 
 def ingest_page(page_id: str, tenant: str = DEFAULT_TENANT, force: bool = False,
                 trigger: str = 'manual') -> dict:
-    """Download the Confluence page (HTML + attachments) and ingest it."""
-    details = fetch_page(page_id)
-    return ingest_html_file(details['html_path'], details, tenant=tenant, force=force, trigger=trigger)
+    """Upload the Confluence page (HTML + attachments) to S3, then ingest it from there.
+
+    If this exact Confluence version is already ingested, nothing is downloaded or uploaded.
+    """
+    details = get_page_details(page_id)
+    if not force:
+        with get_connection() as conn:
+            row = conn.execute('SELECT status, confluence_version FROM rag.documents '
+                               'WHERE confluence_page_id=%s', (details['confluence_page_id'],)).fetchone()
+        if row and row['status'] == 'ingested' and row['confluence_version'] == details['confluence_version']:
+            log.info('Page %s version %s already ingested, skipping download and upload',
+                     page_id, row['confluence_version'])
+            return {'confluence_page_id': details['confluence_page_id'], 'status': 'skipped', 'chunks': 0}
+    details = fetch_page(page_id, tenant=tenant, details=details)
+    return ingest_html_file(details['s3_uri'], details, tenant=tenant, force=force, trigger=trigger)
 
 
 if __name__ == '__main__':

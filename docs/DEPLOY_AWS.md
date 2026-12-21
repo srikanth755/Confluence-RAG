@@ -26,4 +26,4 @@ Pull requests run the test job only; pushes to `main` deploy.
 
 ## Notes
 - Never commit `.env`; non-secret settings live in the task definition, secrets in Secrets Manager.
-- Traces: point `OTEL_EXPORTER_OTLP_ENDPOINT` at a reachable collector, or leave unset.
+- Traces: the EC2 deploy runs a `jaeger` container (all-in-one, in-memory) on the `confluence-rag-net` docker network; the app sends spans to `http://jaeger:4318`. The UI listens on the host's localhost only: `ssh -L 16686:127.0.0.1:16686 <ec2-host>` then open http://localhost:16686. Traces are lost if the Jaeger container is recreated. Outside this workflow, point `OTEL_EXPORTER_OTLP_ENDPOINT` at a reachable collector, or leave unset.

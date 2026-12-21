@@ -186,7 +186,6 @@ jobs:
 
           # OpenTelemetry
           OTEL_SERVICE_NAME: ${{ secrets.OTEL_SERVICE_NAME }}
-          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
 
           # Application
           HITL_ENABLED: ${{ secrets.HITL_ENABLED }}
@@ -216,7 +215,6 @@ jobs:
             CONFLUENCE_EMAIL
             CONFLUENCE_API_TOKEN
             OTEL_SERVICE_NAME
-            OTEL_EXPORTER_OTLP_ENDPOINT
             HITL_ENABLED
             MEMORY_TURNS
           )
@@ -237,6 +235,42 @@ jobs:
       - name: Stop Old Container
         run: |
           docker rm -f confluence-rag || true
+
+      # ----------------------------------------
+      # START JAEGER (TRACE BACKEND)
+      # ----------------------------------------
+
+      - name: Start Jaeger
+        run: |
+          set -euo pipefail
+
+          docker network inspect confluence-rag-net > /dev/null 2>&1 || docker network create confluence-rag-net
+
+          # Leave a running Jaeger alone so stored traces survive app deployments.
+          if [ "$(docker inspect -f '{{.State.Running}}' jaeger 2>/dev/null || echo false)" != "true" ]; then
+            docker rm -f jaeger > /dev/null 2>&1 || true
+            # The UI (16686) is bound to localhost only: Jaeger has no login. Reach it with an SSH tunnel.
+            # OTLP (4318) is only reachable by containers on confluence-rag-net.
+            docker run -d \
+              --name jaeger \
+              --restart unless-stopped \
+              --network confluence-rag-net \
+              -e COLLECTOR_OTLP_ENABLED=true \
+              -e MEMORY_MAX_TRACES=50000 \
+              -p 127.0.0.1:16686:16686 \
+              jaegertracing/all-in-one:1.62.0
+          fi
+
+          for i in $(seq 1 12); do
+            if curl --fail --silent http://127.0.0.1:16686/ > /dev/null; then
+              echo "Jaeger is up"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Jaeger did not start"
+          docker logs --tail 50 jaeger
+          exit 1
 
       # ----------------------------------------
       # START NEW CONTAINER WITH GITHUB SECRETS
@@ -278,7 +312,6 @@ jobs:
 
           # OpenTelemetry
           OTEL_SERVICE_NAME: ${{ secrets.OTEL_SERVICE_NAME }}
-          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
 
           # Application
           HITL_ENABLED: ${{ secrets.HITL_ENABLED }}
@@ -311,7 +344,8 @@ jobs:
             -e CONFLUENCE_EMAIL \
             -e CONFLUENCE_API_TOKEN \
             -e OTEL_SERVICE_NAME \
-            -e OTEL_EXPORTER_OTLP_ENDPOINT \
+            -e OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 \
+            --network confluence-rag-net \
             -e HITL_ENABLED \
             -e MEMORY_TURNS \
             -p 8000:8000 \
