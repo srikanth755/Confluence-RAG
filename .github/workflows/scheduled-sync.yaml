@@ -2,8 +2,9 @@ name: Scheduled Confluence Sync
 
 on:
   schedule:
-    # Daily at 02:00 UTC. GitHub may delay scheduled runs by several minutes.
-    - cron: "0 2 * * *"
+    # Daily at 02:00 IST (20:30 UTC the day before). GitHub cron is always UTC and
+    # may delay scheduled runs by several minutes.
+    - cron: "30 20 * * *"
   workflow_dispatch:
 
 permissions:

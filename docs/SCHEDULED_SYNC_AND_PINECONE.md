@@ -16,7 +16,7 @@ Diagrams are Mermaid and render on GitHub and in VS Code (Markdown Preview Merma
 
 ```mermaid
 flowchart TD
-    A["GitHub cron 0 2 * * * UTC<br/>or manual Run workflow"] --> B["Wait for concurrency group<br/>confluence-rag-deployment"]
+    A["GitHub cron 30 20 * * * UTC = 02:00 IST<br/>or manual Run workflow"] --> B["Wait for concurrency group<br/>confluence-rag-deployment"]
     B --> C["Self-hosted runner on EC2"]
     C --> D{"Container confluence-rag running?"}
     D -- No --> X["Fail the run"]
