@@ -246,18 +246,21 @@ jobs:
 
           docker network inspect confluence-rag-net > /dev/null 2>&1 || docker network create confluence-rag-net
 
-          # Leave a running Jaeger alone so stored traces survive app deployments.
-          if [ "$(docker inspect -f '{{.State.Running}}' jaeger 2>/dev/null || echo false)" != "true" ]; then
+          # Leave a running Jaeger alone so stored traces survive app deployments,
+          # unless it was started with the old localhost-only port binding.
+          if [ "$(docker inspect -f '{{.State.Running}}' jaeger 2>/dev/null || echo false)" != "true" ] \
+             || ! docker port jaeger 16686 | grep -q '^0.0.0.0'; then
             docker rm -f jaeger > /dev/null 2>&1 || true
-            # The UI (16686) is bound to localhost only: Jaeger has no login. Reach it with an SSH tunnel.
-            # OTLP (4318) is only reachable by containers on confluence-rag-net.
+            # The UI (16686) is published on all interfaces: Jaeger has no login, so restrict
+            # inbound TCP 16686 in the EC2 security group to your own IP(s).
+            # OTLP (4318) is not published: only containers on confluence-rag-net can reach it.
             docker run -d \
               --name jaeger \
               --restart unless-stopped \
               --network confluence-rag-net \
               -e COLLECTOR_OTLP_ENABLED=true \
               -e MEMORY_MAX_TRACES=50000 \
-              -p 127.0.0.1:16686:16686 \
+              -p 16686:16686 \
               jaegertracing/all-in-one:1.62.0
           fi
 
