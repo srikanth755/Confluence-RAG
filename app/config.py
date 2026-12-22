@@ -9,9 +9,7 @@ class Settings(BaseSettings):
     aws_secret_access_key:str=''
     aws_s3_bucket_name:str=''
 
-    bedrock_embedding_model:str='amazon.titan-embed-text-v2:0'
-    bedrock_chat_model:str='amazon.nova-lite-v1:0'
-    bedrock_embedding_model_dimension:int=1024  # index dimension; 1024 for both Titan v2 and bge-m3
+    bedrock_chat_model:str='amazon.nova-2-lite-v1:0'
 
     bedrock_guardrail_id:str=''
     bedrock_guardrail_version:str=''
@@ -21,6 +19,7 @@ class Settings(BaseSettings):
     embedding_provider:str='bge'  # 'bge' (local) or 'bedrock'
     bge_embedding_model:str='BAAI/bge-m3'
     bge_embedding_max_length:int=8192
+    bge_embedding_model_dimension:int=1024
     bge_embedding_batch_size:int=32
     reranker_enabled:bool=True
     bge_reranker_model:str='BAAI/bge-reranker-v2-m3'

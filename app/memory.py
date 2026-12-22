@@ -57,26 +57,30 @@ def save_trace(conversation_id, user_id, user_msg_id, assistant_msg_id, question
     cited = {int(n) for n in re.findall(r'\[(\d+)\]', answer or '')}
     retrieved = tr.get('retrieved', [])
     ok_status = 'error' if error else ('ok' if status == 'answered' else 'no_results')
-    total = sum(tr.get(k) or 0 for k in ('embed_ms', 'retrieval_ms', 'llm_ms'))
+    # total_ms is measured around the whole graph run; fall back to summing the stages we know about.
+    total = tr.get('total_ms') or sum(tr.get(k) or 0 for k in ('embed_ms', 'retrieval_ms', 'rerank_ms', 'llm_ms'))
     try:
         with get_connection() as conn:
             trace_id = conn.execute("""INSERT INTO rag.query_traces(conversation_id,user_message_id,assistant_message_id,
                 user_id,original_query,rewritten_query,embedding_model,pinecone_index,pinecone_namespace,top_k,metadata_filter,
-                llm_model,prompt_tokens,completion_tokens,embed_latency_ms,retrieval_latency_ms,llm_latency_ms,
+                llm_model,prompt_tokens,completion_tokens,embed_latency_ms,retrieval_latency_ms,rerank_latency_ms,llm_latency_ms,
                 total_latency_ms,status,error_message,app_version)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING trace_id""",
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING trace_id""",
                 (conversation_id, user_msg_id, assistant_msg_id, user_id, question, tr.get('query'),
                  embedding_model_name(), s.pinecone_index_name, 'tenant-default', s.reranker_top_n,
                  json.dumps({'allowed_groups': ['workspace']}), s.bedrock_chat_model,
                  tr.get('prompt_tokens'), tr.get('completion_tokens'), tr.get('embed_ms'), tr.get('retrieval_ms'),
-                 tr.get('llm_ms'), total, ok_status, error, APP_VERSION)).fetchone()['trace_id']
+                 tr.get('rerank_ms'), tr.get('llm_ms'), total, ok_status, error, APP_VERSION)).fetchone()['trace_id']
             used = 0
             for rank, h in enumerate(retrieved, 1):
                 if h['used']: used += 1
+                # [n] in the answer is the chunk's position in the prompt (final_rank, after reranking).
+                # Older traces without final_rank fall back to counting used chunks in vector order.
+                prompt_pos = h.get('final_rank') or used
                 conn.execute("""INSERT INTO rag.retrieved_chunks(trace_id,rank,chunk_id,document_id,vector_score,
-                    used_in_prompt,cited_in_answer) VALUES (%s,%s,%s,%s,%s,%s,%s)""",
-                    (trace_id, rank, h['chunk_id'], h['document_id'], h['score'], h['used'],
-                     h['used'] and used in cited))
+                    rerank_score,used_in_prompt,cited_in_answer) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
+                    (trace_id, rank, h['chunk_id'], h['document_id'], h['score'], h.get('rerank_score'), h['used'],
+                     h['used'] and prompt_pos in cited))
         return trace_id
     except Exception as exc:
         print(f'[WARN] Could not save trace: {exc}')

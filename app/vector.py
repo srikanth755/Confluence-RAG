@@ -26,18 +26,18 @@ def index():
         # Only create on an actual 404; never hide auth/network failures.
         if getattr(exc, 'status', None) != 404:
             raise
-        log.info('Creating Pinecone index %s (dimension=%d, metric=cosine)', name, s.bedrock_embedding_model_dimension)
+        log.info('Creating Pinecone index %s (dimension=%d, metric=cosine)', name, s.bge_embedding_model_dimension)
         try:
-            pc.create_index(name=name, dimension=s.bedrock_embedding_model_dimension, metric='cosine',
+            pc.create_index(name=name, dimension=s.bge_embedding_model_dimension, metric='cosine',
                 spec=ServerlessSpec(cloud=s.pinecone_cloud, region=s.pinecone_region))
         except Exception as create_exc:
             # Another process may have created the index concurrently.
             if getattr(create_exc, 'status', None) != 409:
                 raise
         info = pc.describe_index(name)
-    if int(info.dimension) != s.bedrock_embedding_model_dimension:
-        raise ValueError(f'Pinecone index {name} dimension={info.dimension}, expected {s.bedrock_embedding_model_dimension}. '
-                         'Use a different index name or matching EMBED_DIM.')
+    if int(info.dimension) != s.bge_embedding_model_dimension:
+        raise ValueError(f'Pinecone index {name} dimension={info.dimension}, expected {s.bge_embedding_model_dimension}. '
+                         'Use a different index name or matching BGE_EMBEDDING_MODEL_DIMENSION.')
     if str(info.metric).lower() != 'cosine':
         raise ValueError(f'Pinecone index {name} must use cosine metric, got {info.metric}')
     deadline = time.monotonic() + s.pinecone_ready_timeout

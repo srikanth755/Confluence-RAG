@@ -21,7 +21,10 @@ class State(TypedDict,total=False):
 
 
 @trace("guard")
-def guard(s): return {'question':check_input(s['question'])}
+def guard(s):
+    t0=time.perf_counter()
+    q=check_input(s['question'])
+    return {'question':q,'trace':{'guard_ms':round((time.perf_counter()-t0)*1000,3)}}
 
 
 @trace("retrieve")
@@ -39,10 +42,19 @@ def retrieve(s):
     hits=rerank(query,candidates,cfg.reranker_top_n) if cfg.reranker_enabled else candidates
     t3=time.perf_counter()
     used_ids={h['id'] for h in hits}
+    final_rank={h['id']:i+1 for i,h in enumerate(hits)}      # position in the prompt: [1], [2], ...
+    candidate_ids={h['id'] for h in candidates}
     sources=[{'index':i+1,'document_id':h['metadata'].get('document_id',''),'title':h['metadata'].get('title',''), 'page':h['metadata'].get('page',1),'section':h['metadata'].get('heading_path',''),'excerpt':h['metadata'].get('text','')[:320]} for i,h in enumerate(hits)]
-    tr={'query':query,'embed_ms':int((t1-t0)*1000),'retrieval_ms':int((t2-t1)*1000),'rerank_ms':int((t3-t2)*1000),
-        'retrieved':[{'chunk_id':h['id'],'document_id':h['metadata'].get('document_id'),'score':h['score'],
-                      'used':h['id'] in used_ids} for h in raw]}
+    tr={**s.get('trace',{}),   # keeps guard_ms
+        'query':query,'embed_ms':int((t1-t0)*1000),'retrieval_ms':int((t2-t1)*1000),'rerank_ms':int((t3-t2)*1000),
+        'n_vector_hits':len(raw),'n_candidates':len(candidates),'n_used':len(hits),
+        'dropped_below_min_relevance':len(raw)-len(candidates),
+        'rerank_applied':any('rerank_score' in h for h in candidates),
+        # `retrieved` is in vector-rank order (rank 1 = best vector score). final_rank is the position in
+        # the prompt after reranking (None if the chunk was not used).
+        'retrieved':[{'rank':i+1,'chunk_id':h['id'],'document_id':h['metadata'].get('document_id'),'score':h['score'],
+                      'rerank_score':h.get('rerank_score'),'above_min_relevance':h['id'] in candidate_ids,
+                      'final_rank':final_rank.get(h['id']),'used':h['id'] in used_ids} for i,h in enumerate(raw)]}
     return {'passages':hits,'sources':sources,'trace':tr}
 
 
@@ -87,6 +99,8 @@ graph=make_graph()
 
 @trace("chat")
 def chat(p,question,history=None):
+    t0=time.perf_counter()
     r=graph.invoke({'principal':p,'question':question,'history':history or []})
+    tr={**r.get('trace',{}),'total_ms':int((time.perf_counter()-t0)*1000)}
     return {'answer':r['answer'],'sources':r.get('sources',[]),'status':r.get('status','answered'),
-            'trace':r.get('trace',{})}
+            'trace':tr}

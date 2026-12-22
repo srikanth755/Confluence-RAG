@@ -22,7 +22,9 @@ def _device():
 
 
 def _kwargs():
-    """Options shared by both models. cache_dir is only passed when set."""
+    """Options shared by both models. cache_dir is only passed when set.
+        {'cache_dir': '/mnt/models', 'use_fp16': True, 'devices': ['cuda']}
+    """
     s = settings()
     device = _device()
     kw = {'use_fp16': bool(s.model_use_fp16) and device != 'cpu', 'devices': [device]}
@@ -52,7 +54,9 @@ def _reranker():
 def embedding_model_name():
     """Model name to record in Postgres alongside the vectors."""
     s = settings()
-    return s.bge_embedding_model if s.embedding_provider == 'bge' else s.bedrock_embedding_model
+    if s.embedding_provider == 'bge':
+        return s.bge_embedding_model
+    raise ValueError(f"Unknown embedding provider {s.embedding_provider}")
 
 
 def embed_batch(texts):
@@ -61,9 +65,6 @@ def embed_batch(texts):
     if not texts:
         return []
     s = settings()
-    if s.embedding_provider != 'bge':
-        from app.aws import bedrock_embed
-        return [bedrock_embed(t) for t in texts]
     out = _embedder().encode(texts, batch_size=s.bge_embedding_batch_size,
                              max_length=s.bge_embedding_max_length)['dense_vecs']
     return [v.tolist() for v in out]

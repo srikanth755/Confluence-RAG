@@ -171,10 +171,22 @@ jobs:
 
           # Bedrock
           BEDROCK_CHAT_MODEL: ${{ secrets.BEDROCK_CHAT_MODEL }}
-          BEDROCK_EMBEDDING_MODEL: ${{ secrets.BEDROCK_EMBEDDING_MODEL }}
-          BEDROCK_EMBEDDING_MODEL_DIMENSION: ${{ secrets.BEDROCK_EMBEDDING_MODEL_DIMENSION }}
           BEDROCK_GUARDRAIL_ID: ${{ secrets.BEDROCK_GUARDRAIL_ID }}
           BEDROCK_GUARDRAIL_VERSION: ${{ secrets.BEDROCK_GUARDRAIL_VERSION }}
+
+          # Local embedder (BGE-M3) and reranker (BGE reranker v2 m3)
+          EMBEDDING_PROVIDER: ${{ secrets.EMBEDDING_PROVIDER }}
+          BGE_EMBEDDING_MODEL: ${{ secrets.BGE_EMBEDDING_MODEL }}
+          BGE_EMBEDDING_MAX_LENGTH: ${{ secrets.BGE_EMBEDDING_MAX_LENGTH }}
+          BGE_EMBEDDING_MODEL_DIMENSION: ${{ secrets.BGE_EMBEDDING_MODEL_DIMENSION }}
+          BGE_EMBEDDING_BATCH_SIZE: ${{ secrets.BGE_EMBEDDING_BATCH_SIZE }}
+          RERANKER_ENABLED: ${{ secrets.RERANKER_ENABLED }}
+          BGE_RERANKER_MODEL: ${{ secrets.BGE_RERANKER_MODEL }}
+          RERANKER_CANDIDATES: ${{ secrets.RERANKER_CANDIDATES }}
+          RERANKER_TOP_N: ${{ secrets.RERANKER_TOP_N }}
+          RERANKER_MIN_SCORE: ${{ secrets.RERANKER_MIN_SCORE }}
+          MODEL_DEVICE: ${{ secrets.MODEL_DEVICE }}
+          MODEL_USE_FP16: ${{ secrets.MODEL_USE_FP16 }}
 
           # Pinecone
           PINECONE_API_KEY: ${{ secrets.PINECONE_API_KEY }}
@@ -210,10 +222,20 @@ jobs:
             AWS_SECRET_ACCESS_KEY
             AWS_REGION
             BEDROCK_CHAT_MODEL
-            BEDROCK_EMBEDDING_MODEL
-            BEDROCK_EMBEDDING_MODEL_DIMENSION
             BEDROCK_GUARDRAIL_ID
             BEDROCK_GUARDRAIL_VERSION
+            EMBEDDING_PROVIDER
+            BGE_EMBEDDING_MODEL
+            BGE_EMBEDDING_MAX_LENGTH
+            BGE_EMBEDDING_MODEL_DIMENSION
+            BGE_EMBEDDING_BATCH_SIZE
+            RERANKER_ENABLED
+            BGE_RERANKER_MODEL
+            RERANKER_CANDIDATES
+            RERANKER_TOP_N
+            RERANKER_MIN_SCORE
+            MODEL_DEVICE
+            MODEL_USE_FP16
             PINECONE_API_KEY
             PINECONE_INDEX_NAME
             PINECONE_CLOUD
@@ -304,10 +326,22 @@ jobs:
 
           # Bedrock
           BEDROCK_CHAT_MODEL: ${{ secrets.BEDROCK_CHAT_MODEL }}
-          BEDROCK_EMBEDDING_MODEL: ${{ secrets.BEDROCK_EMBEDDING_MODEL }}
-          BEDROCK_EMBEDDING_MODEL_DIMENSION: ${{ secrets.BEDROCK_EMBEDDING_MODEL_DIMENSION }}
           BEDROCK_GUARDRAIL_ID: ${{ secrets.BEDROCK_GUARDRAIL_ID }}
           BEDROCK_GUARDRAIL_VERSION: ${{ secrets.BEDROCK_GUARDRAIL_VERSION }}
+          # local embedder (BGE-M3) and reranker (BGE reranker v2 m3)
+          EMBEDDING_PROVIDER: ${{ secrets.EMBEDDING_PROVIDER }}
+          BGE_EMBEDDING_MODEL: ${{ secrets.BGE_EMBEDDING_MODEL }}
+          BGE_EMBEDDING_MAX_LENGTH: ${{ secrets.BGE_EMBEDDING_MAX_LENGTH }}
+          BGE_EMBEDDING_MODEL_DIMENSION: ${{ secrets.BGE_EMBEDDING_MODEL_DIMENSION }}
+          BGE_EMBEDDING_BATCH_SIZE: ${{ secrets.BGE_EMBEDDING_BATCH_SIZE }}
+          RERANKER_ENABLED: ${{ secrets.RERANKER_ENABLED }}
+          BGE_RERANKER_MODEL: ${{ secrets.BGE_RERANKER_MODEL}}
+          RERANKER_CANDIDATES: ${{ secrets.RERANKER_CANDIDATES }}
+          RERANKER_TOP_N: ${{ secrets.RERANKER_TOP_N }}
+          RERANKER_MIN_SCORE: ${{ secrets.RERANKER_MIN_SCORE }}
+          MODEL_DEVICE: ${{ secrets.MODEL_DEVICE }}
+          MODEL_USE_FP16: ${{ secrets.MODEL_USE_FP16 }}
+
           # Pinecone
           PINECONE_API_KEY: ${{ secrets.PINECONE_API_KEY }}
           PINECONE_INDEX_NAME: ${{ secrets.PINECONE_INDEX_NAME }}
@@ -345,10 +379,20 @@ jobs:
             -e AWS_REGION \
             -e AWS_DEFAULT_REGION \
             -e BEDROCK_CHAT_MODEL \
-            -e BEDROCK_EMBEDDING_MODEL \
-            -e BEDROCK_EMBEDDING_MODEL_DIMENSION \
             -e BEDROCK_GUARDRAIL_ID \
             -e BEDROCK_GUARDRAIL_VERSION \
+            -e EMBEDDING_PROVIDER \
+            -e BGE_EMBEDDING_MODEL \
+            -e BGE_EMBEDDING_MAX_LENGTH \
+            -e BGE_EMBEDDING_MODEL_DIMENSION \
+            -e BGE_EMBEDDING_BATCH_SIZE \
+            -e RERANKER_ENABLED \
+            -e BGE_RERANKER_MODEL \
+            -e RERANKER_CANDIDATES \
+            -e RERANKER_TOP_N \
+            -e RERANKER_MIN_SCORE \
+            -e MODEL_DEVICE \
+            -e MODEL_USE_FP16 \
             -e PINECONE_API_KEY \
             -e PINECONE_INDEX_NAME \
             -e PINECONE_CLOUD \

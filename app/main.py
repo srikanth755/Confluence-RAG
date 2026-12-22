@@ -83,6 +83,8 @@ def ingest(body: Ingest):
     try:
         return ingest_page(body.page_id, tenant=DEFAULT_TENANT, force=body.force)
     except Exception as exc:
+        import logging
+        logging.getLogger(__name__).exception('Ingest failed for page %s', body.page_id)
         raise HTTPException(502, 'Ingestion failed. Check server logs and document status.') from exc
 
 

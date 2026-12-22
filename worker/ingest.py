@@ -186,7 +186,7 @@ def ingest_html_file(s3_uri: str, details: dict, tenant: str = DEFAULT_TENANT, f
             '''INSERT INTO rag.ingestion_runs(trigger, embedding_model, embedding_dim, chunking_config,
                    pinecone_index, pinecone_namespace, docs_seen)
                VALUES (%s, %s, %s, %s::jsonb, %s, %s, 1) RETURNING run_id''',
-            (trigger, embedding_model_name(), s.bedrock_embedding_model_dimension,
+            (trigger, embedding_model_name(), s.bge_embedding_model_dimension,
              json.dumps({'strategy': 'section', 'size': CHUNK_SIZE, 'overlap': CHUNK_OVERLAP}),
              s.pinecone_index_name, namespace)).fetchone()['run_id']
         doc_id = conn.execute(
