@@ -31,7 +31,7 @@ files = [
     "app/vector.py",
     "app/rag.py",
     "app/memory.py",
-    "app/guardrails.py",
+    "app/gaurdrails/guardrails.py",
     "app/graph.py",
     "app/observability.py",
 

@@ -8,7 +8,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from app.config import settings
 from app.db import get_connection
-from app.guardrails import classify_input
+from app.gaurdrails.guardrails import classify_input
 from app.memory import ensure_user, ensure_conversation, history, save_turn, save_trace, list_messages
 from app import vector
 from app.rag import chat

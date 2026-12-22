@@ -17,7 +17,7 @@
 9. **`worker/ingest.py`** — Download uploaded documents from S3, extract text, split into chunks, generate Bedrock embeddings, upsert vectors into Pinecone, and update document status in PostgreSQL. Explain how this function is invoked; a file in `worker/` does not run automatically.
 10. **`app/rag.py`** — Implement or connect retrieval and RAG helpers. In some project versions, this module is a re-export; inspect the actual implementation before teaching it.
 11. **`app/memory.py`** — Persist and retrieve conversation history from PostgreSQL.
-12. **`app/guardrails.py`** — Implement deterministic input/output checks for prompt injection, sensitive requests, and unsafe responses.
+12. **`app/gaurdrails/guardrails.py`** — Implement deterministic input/output checks for prompt injection, sensitive requests, and unsafe responses.
 13. **`app/graph.py`** — Assemble the LangGraph flow: input checks → memory/retrieval → Bedrock generation → output checks, with HITL routing for sensitive actions.
 
 ## 3 — Observability with GlassFlow Rius

@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     bedrock_chat_model:str='amazon.nova-lite-v1:0'
     bedrock_embedding_model_dimension:int=1024  # index dimension; 1024 for both Titan v2 and bge-m3
 
+    bedrock_guardrail_id:str=''
+    bedrock_guardrail_version:str=''
+    guardrail_fail_open:bool=True  # if the Bedrock guardrail call errors: True = rely on regex only, False = block
+    
     # Local embedder (BGE-M3) and reranker (BGE reranker v2 m3)
     embedding_provider:str='bge'  # 'bge' (local) or 'bedrock'
     bge_embedding_model:str='BAAI/bge-m3'
