@@ -213,6 +213,7 @@ jobs:
           # Application
           HITL_ENABLED: ${{ secrets.HITL_ENABLED }}
           MEMORY_TURNS: ${{ secrets.MEMORY_TURNS }}
+          ADMIN_TOKEN_HASH: ${{ secrets.ADMIN_TOKEN_HASH }}
 
         run: |
           set -euo pipefail
@@ -252,6 +253,7 @@ jobs:
             OTEL_SERVICE_NAME
             HITL_ENABLED
             MEMORY_TURNS
+            ADMIN_TOKEN_HASH
           )
 
           for name in "${REQUIRED[@]}"; do
@@ -367,6 +369,7 @@ jobs:
           # Application
           HITL_ENABLED: ${{ secrets.HITL_ENABLED }}
           MEMORY_TURNS: ${{ secrets.MEMORY_TURNS }}
+          ADMIN_TOKEN_HASH: ${{ secrets.ADMIN_TOKEN_HASH }}
 
         run: |
           set -euo pipefail
@@ -411,6 +414,7 @@ jobs:
             --network confluence-rag-net \
             -e HITL_ENABLED \
             -e MEMORY_TURNS \
+            -e ADMIN_TOKEN_HASH \
             -p 8000:8000 \
             "$IMAGE"
 

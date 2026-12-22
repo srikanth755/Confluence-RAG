@@ -52,6 +52,13 @@ class Settings(BaseSettings):
     rds_db_username:str=''  # not USERNAME: Windows sets that variable itself
     rds_db_password:str=''
 
+    # Authentication (see docs/AUTH_ADMIN_AND_MEMBERS.md)
+    app_env:str='prod'  # 'dev' or 'prod'
+    auth_enabled:bool=True  # may be False only when app_env == 'dev'; the app refuses to start otherwise
+    admin_token_hash:str=''  # SHA-256 hex of the admin bearer token (python scripts/generate_admin_token.py)
+    token_last_used_interval_seconds:int=60  # throttle for users.last_seen_at writes
+    auth_fail_limit_per_minute:int=20  # failed token lookups allowed per client address
+
     confluence_base_url:str=''
     confluence_email:str=''
     confluence_api_token:str=''

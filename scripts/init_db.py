@@ -64,6 +64,13 @@ def apply_schema(sql: str) -> None:
         missing = missing_tables(conn)
         if missing:
             raise RuntimeError(f"Tables were not created: {', '.join(missing)}")
+        have = {r["column_name"] for r in conn.execute(
+            "SELECT column_name FROM information_schema.columns WHERE table_schema=%s AND table_name='users'",
+            (SCHEMA,)).fetchall()}
+        no_auth = [c for c in ("role", "token_hash", "is_active", "token_expires_at") if c not in have]
+        if no_auth:
+            print(f"[WARN] rag.users lacks auth columns ({', '.join(no_auth)}). "
+                  "Run: python scripts/migrate_auth.py")
         for table in EXPECTED_TABLES:
             print(f"[OK] Table verified: {SCHEMA}.{table}")
 

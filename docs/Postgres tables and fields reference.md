@@ -120,7 +120,12 @@ One row per person who uses the assistant.
 | display\_name | text | Name shown in the app | Asha |
 | preferences | jsonb | Answer settings | `{"answer_style":"concise"}` |
 | created\_at | timestamptz | First seen | 2026-12-01 08:30:00+00 |
-| last\_seen\_at | timestamptz | Most recent activity | 2026-12-17 10:15:02+00 |
+| last\_seen\_at | timestamptz | Most recent authenticated request (updated at most once a minute) | 2026-12-17 10:15:02+00 |
+| role | text | `admin` or `member`. Only one admin can exist (unique partial index) | member |
+| token\_hash | text, unique | SHA-256 of the user's bearer token. The token itself is never stored | `9f86d081884c7d65…` |
+| is\_active | boolean | `false` disables sign-in; history is kept | true |
+| token\_expires\_at | timestamptz, null | When the token stops working; null means never | 2027-03-01 00:00:00+00 |
+| token\_rotated\_at | timestamptz | When the token was last issued or changed | 2026-12-22 09:00:00+00 |
 
 ### conversations
 

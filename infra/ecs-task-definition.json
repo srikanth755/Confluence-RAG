@@ -14,6 +14,8 @@
       "portMappings": [{ "containerPort": 8000, "protocol": "tcp" }],
       "environment": [
         { "name": "AWS_REGION", "value": "us-east-1" },
+        { "name": "APP_ENV", "value": "prod" },
+        { "name": "AUTH_ENABLED", "value": "true" },
         { "name": "BEDROCK_CHAT_MODEL", "value": "<model id from .env>" },
         { "name": "BEDROCK_EMBEDDING_MODEL", "value": "<model id from .env>" },
         { "name": "BEDROCK_EMBEDDING_MODEL_DIMENSION", "value": "1024" },
@@ -30,7 +32,8 @@
         { "name": "DB_USERNAME", "valueFrom": "arn:aws:secretsmanager:us-east-1:<ACCOUNT_ID>:secret:confluence-rag/db_username" },
         { "name": "PASSWORD", "valueFrom": "arn:aws:secretsmanager:us-east-1:<ACCOUNT_ID>:secret:confluence-rag/db_password" },
         { "name": "PINECONE_API_KEY", "valueFrom": "arn:aws:secretsmanager:us-east-1:<ACCOUNT_ID>:secret:confluence-rag/pinecone_api_key" },
-        { "name": "CONFLUENCE_API_TOKEN", "valueFrom": "arn:aws:secretsmanager:us-east-1:<ACCOUNT_ID>:secret:confluence-rag/confluence_api_token" }
+        { "name": "CONFLUENCE_API_TOKEN", "valueFrom": "arn:aws:secretsmanager:us-east-1:<ACCOUNT_ID>:secret:confluence-rag/confluence_api_token" },
+        { "name": "ADMIN_TOKEN_HASH", "valueFrom": "arn:aws:secretsmanager:us-east-1:<ACCOUNT_ID>:secret:confluence-rag/admin_token_hash" }
       ],
       "healthCheck": {
         "command": ["CMD-SHELL", "python -c \"import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/live', timeout=3)\""],

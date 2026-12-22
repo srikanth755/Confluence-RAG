@@ -1,19 +1,66 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const CONV_KEY = 'rag_conversation_id';
-  let conversationId = localStorage.getItem(CONV_KEY) || null;
+  const TOKEN_KEY = 'rag_token';          // sessionStorage: cleared when the tab closes
+  let CONV_KEY = 'rag_conversation_id';   // made per-user once we know who is signed in
+  let conversationId = null;
+  let me = null;
+
+  const getToken = () => sessionStorage.getItem(TOKEN_KEY) || '';
 
   async function api(path, opts = {}) {
-    const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+    const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+    if (getToken()) headers.Authorization = 'Bearer ' + getToken();
+    const res = await fetch(path, { ...opts, headers });
     let data = null;
     try { data = await res.json(); } catch (_) { /* non-JSON body */ }
     if (!res.ok) {
+      if (res.status === 401 && !path.startsWith('/health')) { sessionStorage.removeItem(TOKEN_KEY); showLogin('Please sign in again.'); }
       const d = data && data.detail;
-      throw new Error(typeof d === 'string' ? d : d ? 'Invalid request' : `Request failed (${res.status})`);
+      const err = new Error(typeof d === 'string' ? d : d ? 'Invalid request' : `Request failed (${res.status})`);
+      err.status = res.status;
+      throw err;
     }
     return data;
   }
+
+  // ---- sign in / who am I ----
+  function showLogin(msg) {
+    me = null; applyRole();
+    $('#login').hidden = false;
+    const e = $('#login-error'); e.hidden = !msg; e.textContent = msg || '';
+    $('#login-token').value = ''; $('#login-token').focus();
+  }
+
+  function applyRole() {
+    const admin = !!me && me.role === 'admin';
+    document.querySelectorAll('.admin-only').forEach((el) => (el.hidden = !admin));  // cosmetic: the API enforces access
+    $('#whoami').hidden = !me; $('#logout').hidden = !me;
+    $('#whoami').textContent = me ? `${me.display_name || me.subject} (${me.role})` : '';
+    if (!admin) {  // leave an admin-only view if we just lost admin rights
+      const active = document.querySelector('.view.active');
+      if (active && ['view-metrics', 'view-users'].includes(active.id)) document.querySelector('.tab[data-view="chat"]').click();
+    }
+  }
+
+  async function startSession() {
+    me = await api('/api/me');
+    CONV_KEY = 'rag_conversation_id:' + me.subject;
+    conversationId = localStorage.getItem(CONV_KEY) || null;
+    $('#login').hidden = true; applyRole();
+    log.innerHTML = '<div class="empty muted">Ask a question about your ingested Confluence pages.</div>';
+    await restore();
+  }
+
+  $('#login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    sessionStorage.setItem(TOKEN_KEY, $('#login-token').value.trim());
+    try { await startSession(); }
+    catch (err) { sessionStorage.removeItem(TOKEN_KEY); showLogin(err.status === 401 ? 'Invalid or expired token.' : err.message); }
+  });
+  $('#logout').addEventListener('click', () => {
+    sessionStorage.removeItem(TOKEN_KEY); conversationId = null; log.innerHTML = ''; showLogin();
+  });
 
   let toastTimer;
   function toast(msg, isErr) {
@@ -28,6 +75,7 @@
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + b.dataset.view));
     if (b.dataset.view === 'documents') loadDocs();
     if (b.dataset.view === 'metrics') loadMetrics();
+    if (b.dataset.view === 'users') loadUsers();
   }));
 
   // ---- health ----
@@ -165,5 +213,51 @@
   }
   $('#refresh-metrics').addEventListener('click', loadMetrics);
 
-  health(); setInterval(health, 30000); restore();
+  // ---- users (admin) ----
+  const fmtDate = (v) => (v ? esc(new Date(v).toLocaleString()) : '—');
+  async function loadUsers() {
+    const tb = $('#users-table tbody');
+    try {
+      const { users } = await api('/api/admin/users');
+      tb.innerHTML = users.map((u) => `<tr><td>${esc(u.external_id)}</td><td>${esc(u.display_name)}</td><td>${esc(u.role)}</td>
+        <td><span class="pill ${u.is_active ? 'ingested' : 'disabled'}">${u.is_active ? 'active' : 'disabled'}</span></td>
+        <td>${fmtDate(u.last_seen_at)}</td><td>${fmtDate(u.token_expires_at)}</td>
+        <td>${u.role === 'admin' ? '' : `<button class="btn small" data-act="rotate" data-id="${esc(u.user_id)}" data-name="${esc(u.external_id)}">New token</button>
+          ${u.is_active ? `<button class="btn small" data-act="disable" data-id="${esc(u.user_id)}" data-name="${esc(u.external_id)}">Disable</button>` : ''}`}</td></tr>`).join('');
+    } catch (e) { toast(e.message, true); }
+  }
+  function showToken(name, token) {
+    $('#token-user').textContent = name; $('#token-value').textContent = token; $('#token-box').hidden = false;
+  }
+  $('#token-close').addEventListener('click', () => { $('#token-box').hidden = true; $('#token-value').textContent = ''; });
+  $('#token-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('#token-value').textContent); toast('Copied'); } catch (_) { toast('Select and copy it manually', true); }
+  });
+  $('#refresh-users').addEventListener('click', loadUsers);
+  $('#user-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const days = $('#u-days').value.trim();
+    try {
+      const r = await api('/api/admin/users', { method: 'POST', body: JSON.stringify({
+        external_id: $('#u-id').value.trim(), display_name: $('#u-name').value.trim(),
+        email: $('#u-email').value.trim() || null, expires_in_days: days ? Number(days) : null }) });
+      showToken(r.user.external_id, r.token); e.target.reset(); loadUsers();
+    } catch (err) { toast(err.message, true); }
+  });
+  $('#users-table').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-act]'); if (!btn) return;
+    const { act, id, name } = btn.dataset;
+    if (act === 'disable' && !confirm(`Disable ${name}? Their history is kept.`)) return;
+    if (act === 'rotate' && !confirm(`Issue a new token for ${name}? The old one stops working immediately.`)) return;
+    try {
+      if (act === 'rotate') { const r = await api(`/api/admin/users/${id}/rotate-token`, { method: 'POST', body: '{}' }); showToken(name, r.token); }
+      else { await api(`/api/admin/users/${id}`, { method: 'DELETE' }); toast(name + ' disabled'); }
+      loadUsers();
+    } catch (err) { toast(err.message, true); }
+  });
+
+  // ---- start ----
+  health(); setInterval(health, 30000);
+  if (getToken()) startSession().catch((err) => { if (err.status !== 401) showLogin(err.message); });
+  else showLogin();
 })();

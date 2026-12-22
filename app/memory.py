@@ -6,30 +6,37 @@ from app.db import get_connection
 from app.config import settings
 from app.models import embedding_model_name
 
-DEMO_EXTERNAL_ID = 'demo-user'
 APP_VERSION = '0.1.0'
+DEFAULT_GROUPS = ('workspace',)
 
 
-def ensure_user(external_id: str = DEMO_EXTERNAL_ID, display_name: str = 'Demo user') -> uuid.UUID:
-    with get_connection() as conn:
-        return conn.execute(
-            """INSERT INTO rag.users(external_id, display_name, last_seen_at) VALUES (%s,%s,now())
-               ON CONFLICT (external_id) DO UPDATE SET last_seen_at=now() RETURNING user_id""",
-            (external_id, display_name)).fetchone()['user_id']
+class ConversationNotFound(Exception):
+    """The conversation does not exist or belongs to someone else (reported as 404 so ids cannot be probed)."""
+
+
+class MessageNotFound(Exception):
+    """The message (or trace) does not exist or belongs to someone else."""
 
 
 def ensure_conversation(conversation_id: uuid.UUID, user_id: uuid.UUID, title: str = ''):
+    """Create the conversation for user_id, or confirm user_id owns it. Raises ConversationNotFound otherwise."""
     with get_connection() as conn:
         conn.execute("""INSERT INTO rag.conversations(conversation_id, user_id, title) VALUES (%s,%s,%s)
                         ON CONFLICT (conversation_id) DO NOTHING""", (conversation_id, user_id, title[:80]))
+        owner = conn.execute("SELECT user_id FROM rag.conversations WHERE conversation_id=%s",
+                             (conversation_id,)).fetchone()
+    if not owner or owner['user_id'] != user_id:
+        raise ConversationNotFound()
 
 
-def history(conversation_id: uuid.UUID):
+def history(conversation_id: uuid.UUID, user_id: uuid.UUID):
+    """Recent turns of a conversation the user owns (empty if it is not theirs)."""
     with get_connection() as conn:
         return conn.execute("""SELECT role::text AS role, content FROM (
-            SELECT message_id, role, content FROM rag.messages
-            WHERE conversation_id=%s ORDER BY message_id DESC LIMIT %s
-        ) recent ORDER BY message_id ASC""", (conversation_id, settings().memory_turns * 2)).fetchall()
+            SELECT m.message_id, m.role, m.content FROM rag.messages m
+            JOIN rag.conversations c USING (conversation_id)
+            WHERE m.conversation_id=%s AND c.user_id=%s ORDER BY m.message_id DESC LIMIT %s
+        ) recent ORDER BY message_id ASC""", (conversation_id, user_id, settings().memory_turns * 2)).fetchall()
 
 
 def save_turn(conversation_id: uuid.UUID, question: str, response: str, citations=None) -> tuple[int, int]:
@@ -44,14 +51,35 @@ def save_turn(conversation_id: uuid.UUID, question: str, response: str, citation
     return uid, row['message_id']
 
 
-def list_messages(conversation_id: uuid.UUID):
+def list_messages(conversation_id: uuid.UUID, user_id: uuid.UUID, is_admin: bool = False):
+    """Messages of a conversation. Owner only; the admin may read any conversation. Raises ConversationNotFound."""
     with get_connection() as conn:
+        owner = conn.execute("SELECT user_id FROM rag.conversations WHERE conversation_id=%s",
+                             (conversation_id,)).fetchone()
+        if not owner or (owner['user_id'] != user_id and not is_admin):
+            raise ConversationNotFound()
         return conn.execute("""SELECT message_id, role::text AS role, content, citations, created_at
           FROM rag.messages WHERE conversation_id=%s ORDER BY message_id ASC LIMIT 100""",
           (conversation_id,)).fetchall()
 
 
-def save_trace(conversation_id, user_id, user_msg_id, assistant_msg_id, question, answer, status, tr, error=None):
+def check_feedback_target(message_id: int, user_id: uuid.UUID, trace_id: uuid.UUID | None = None) -> None:
+    """The message must be in one of user_id's conversations; a given trace must belong to that message.
+    Raises MessageNotFound."""
+    with get_connection() as conn:
+        row = conn.execute("""SELECT 1 AS ok FROM rag.messages m JOIN rag.conversations c USING (conversation_id)
+                              WHERE m.message_id=%s AND c.user_id=%s""", (message_id, user_id)).fetchone()
+        if not row:
+            raise MessageNotFound()
+        if trace_id is not None:
+            t = conn.execute("""SELECT 1 AS ok FROM rag.query_traces WHERE trace_id=%s AND user_id=%s
+                                AND assistant_message_id=%s""", (trace_id, user_id, message_id)).fetchone()
+            if not t:
+                raise MessageNotFound()
+
+
+def save_trace(conversation_id, user_id, user_msg_id, assistant_msg_id, question, answer, status, tr, error=None,
+               groups=DEFAULT_GROUPS):
     """Log one pipeline run to rag.query_traces and rag.retrieved_chunks. Never raises into the request."""
     s = settings()
     cited = {int(n) for n in re.findall(r'\[(\d+)\]', answer or '')}
@@ -68,7 +96,7 @@ def save_trace(conversation_id, user_id, user_msg_id, assistant_msg_id, question
                 VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING trace_id""",
                 (conversation_id, user_msg_id, assistant_msg_id, user_id, question, tr.get('query'),
                  embedding_model_name(), s.pinecone_index_name, 'tenant-default', s.reranker_top_n,
-                 json.dumps({'allowed_groups': ['workspace']}), s.bedrock_chat_model,
+                 json.dumps({'allowed_groups': list(groups)}), s.bedrock_chat_model,
                  tr.get('prompt_tokens'), tr.get('completion_tokens'), tr.get('embed_ms'), tr.get('retrieval_ms'),
                  tr.get('rerank_ms'), tr.get('llm_ms'), total, ok_status, error, APP_VERSION)).fetchone()['trace_id']
             used = 0

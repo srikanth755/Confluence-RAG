@@ -12,8 +12,11 @@
     <nav class="tabs" role="tablist">
       <button class="tab active" data-view="chat" role="tab">Chat</button>
       <button class="tab" data-view="documents" role="tab">Documents</button>
-      <button class="tab" data-view="metrics" role="tab">Metrics</button>
+      <button class="tab admin-only" data-view="metrics" role="tab" hidden>Metrics</button>
+      <button class="tab admin-only" data-view="users" role="tab" hidden>Users</button>
     </nav>
+    <span id="whoami" class="muted" hidden></span>
+    <button id="logout" class="btn small" hidden>Sign out</button>
     <span class="region" title="AWS region">{{ region }}</span>
     <span id="health" class="health" title="Database status">&#9679;</span>
   </header>
@@ -37,7 +40,7 @@
 
     <!-- DOCUMENTS -->
     <section id="view-documents" class="view">
-      <form id="ingest-form" class="card row">
+      <form id="ingest-form" class="card row admin-only" hidden>
         <label for="page-id">Confluence page ID</label>
         <input id="page-id" inputmode="numeric" pattern="\d{1,20}" placeholder="e.g. 1736941" required>
         <label class="inline"><input type="checkbox" id="force"> Force re-ingest</label>
@@ -63,7 +66,43 @@
       </div>
       <button id="refresh-metrics" class="btn small">Refresh</button>
     </section>
+
+    <!-- USERS (admin only) -->
+    <section id="view-users" class="view">
+      <form id="user-form" class="card row">
+        <input id="u-id" placeholder="user id (e.g. alice)" pattern="[A-Za-z0-9._@\-]{1,64}" maxlength="64" required>
+        <input id="u-name" placeholder="Display name" maxlength="100" required>
+        <input id="u-email" type="email" placeholder="Email (optional)" maxlength="254">
+        <input id="u-days" type="number" min="1" max="3650" placeholder="Expires in days (optional)">
+        <button class="btn primary" type="submit">Create member</button>
+      </form>
+      <div id="token-box" class="card token-box" hidden>
+        <b>Token for <span id="token-user"></span></b> &mdash; copy it now, it cannot be shown again.
+        <div class="row"><code id="token-value"></code><button id="token-copy" class="btn small" type="button">Copy</button>
+        <button id="token-close" class="btn small" type="button">Done</button></div>
+      </div>
+      <div class="card">
+        <div class="row between"><h2>Users</h2><button id="refresh-users" class="btn small">Refresh</button></div>
+        <div class="table-wrap">
+          <table id="users-table">
+            <thead><tr><th>User</th><th>Name</th><th>Role</th><th>Status</th><th>Last seen</th><th>Token expires</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <!-- SIGN IN -->
+  <div id="login" class="overlay" hidden>
+    <form id="login-form" class="card login-card">
+      <h2>Sign in</h2>
+      <p class="muted">Paste your access token. It is kept only for this browser tab.</p>
+      <input id="login-token" type="password" autocomplete="off" placeholder="rag_..." required>
+      <div id="login-error" class="login-error" hidden></div>
+      <button class="btn primary" type="submit">Sign in</button>
+    </form>
+  </div>
 
   <div id="toast" class="toast" hidden></div>
   <script src="/static/js/app.js"></script>

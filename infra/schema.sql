@@ -111,8 +111,17 @@ CREATE TABLE users (
   display_name text,
   preferences  jsonb NOT NULL DEFAULT '{}'::jsonb, -- {"answer_style":"concise"}
   created_at   timestamptz NOT NULL DEFAULT now(),
-  last_seen_at timestamptz
+  last_seen_at timestamptz,                       -- also the throttled "last token use" time
+
+  -- Authentication / authorization (see docs/AUTH_ADMIN_AND_MEMBERS.md)
+  role             text NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member')),
+  token_hash       text,                          -- SHA-256 of the bearer token; the token itself is never stored
+  is_active        boolean NOT NULL DEFAULT true, -- false = disabled, history is kept
+  token_expires_at timestamptz,                   -- null = no expiry
+  token_rotated_at timestamptz
 );
+CREATE UNIQUE INDEX users_token_hash_key ON users (token_hash) WHERE token_hash IS NOT NULL;
+CREATE UNIQUE INDEX users_single_admin   ON users (role)       WHERE role = 'admin';   -- exactly one admin
 
 -- A chat session. `summary` is the rolling short-term memory:
 -- older turns get summarised here so the prompt stays small.

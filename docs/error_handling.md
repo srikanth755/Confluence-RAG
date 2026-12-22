@@ -48,7 +48,14 @@ Two things to keep in mind:
 | 502 | `main.delete_document_endpoint` | Any exception during `delete_page` | `Delete failed. Check server logs.` |
 | 502 | `main._pinecone_call` | Any exception from a Pinecone helper | `Pinecone request failed. Check server logs.` |
 | 503 | `main.ready` | `SELECT 1` fails for any reason | `Database unavailable` |
-| 500 | uvicorn default | Anything not listed above (chat pipeline, `/api/documents`, `/api/feedback`, `/api/admin/metrics`, `/api/conversations/...`) | Generic server error |
+| 401 | `auth.current_principal` | Missing, malformed, unknown, disabled or expired bearer token | `Authentication required or token invalid.` (same text for every cause) |
+| 403 | `auth.require_role` | Valid user without the required role (members on admin routes) | `You do not have permission to do this.` |
+| 404 | `main.ask`, `conversation_messages`, `feedback` | Conversation or message does not exist **or belongs to someone else** | `Conversation not found.` / `Message not found.` |
+| 404, 400, 409 | admin user routes | Unknown user; admin disable/rotate attempt; duplicate `external_id` or email | `User not found.` / `The admin cannot be disabled.` / `A user with this id or email already exists.` |
+| 429 | `auth.current_principal` | Too many failed token lookups from one address (default 20 per minute) | `Too many failed attempts. Try again later.` |
+| 502 | `main.ask` | Bedrock, Pinecone or any non-database failure while answering | `The assistant could not complete the request. Try again shortly.` |
+| 503 | `main.ask`, `feedback`, `documents`, `metrics`, `conversation_messages`, `auth.current_principal`, admin user routes | `psycopg.Error` or pool timeout | `Service temporarily unavailable. Try again shortly.` |
+| 500 | uvicorn default | Anything not listed above (for example a bug) | Generic server error |
 
 Validation rules that produce 422 (declared in `app/main.py`):
 
@@ -96,7 +103,13 @@ Opens a pooled connection and runs `SELECT 1`. Any `Exception` (pool timeout, mi
 Same shape: any exception from `delete_page` becomes `HTTPException(502, 'Delete failed. Check server logs.')`. `delete_page` itself logs nothing, so there is no application log line for the underlying cause.
 
 **`GET /api/documents`, `GET /api/admin/metrics`, `GET /api/conversations/{id}/messages`, `POST /api/feedback`**
-No `try/except`. A database failure surfaces as a 500. `db.get_connection` prints the error and re-raises. `POST /api/feedback` also depends on `ensure_user`; a foreign key failure (unknown `message_id` or `trace_id`) raises `psycopg.errors.ForeignKeyViolation` and returns 500, not 4xx.
+Database failures (`psycopg.Error`, pool timeout) are caught, logged with `log.exception` and returned as 503 with a generic message. `conversation_messages` returns 404 for a conversation that does not exist or is not the caller's (the admin may read any). `POST /api/feedback` first calls `memory.check_feedback_target`: the message must be in one of the caller's conversations and a given `trace_id` must belong to that message, otherwise 404. That removes the old foreign-key 500.
+
+**Authentication and authorization (all routes except `/`, `/health/*`)**
+`auth.current_principal` is a FastAPI dependency on every other route. It returns 401 for a bad token, 429 after repeated failures from one address, and 503 if the database is down. `auth.require_admin` returns 403 for members. See `docs/AUTH_ADMIN_AND_MEMBERS.md`.
+
+**Startup: `_auth_startup`**
+Calls `auth.validate_startup_config()`, which raises `RuntimeError` (the app does not start) if `AUTH_ENABLED=false` outside `APP_ENV=dev`, or if `ADMIN_TOKEN_HASH` is missing or not a 64-character hex digest. It then tries `auth.bootstrap_admin()`; a database failure there is logged and retried on the first request.
 
 **`POST /api/chat` (lines 108-125)**
 Sequence and what happens when each step fails:
@@ -105,13 +118,13 @@ Sequence and what happens when each step fails:
 |---|---|
 | Pydantic validation of `Ask` | 422 |
 | `classify_input(question)` (regex, then Bedrock) | Returns a reason string -> `HTTPException(400, 'Input guardrail blocked this request (<reason>).')`. Bedrock API errors are handled inside `aws_guardrails._check` (fail-open by default) and do not reach here. |
-| `ensure_user`, `ensure_conversation`, `history` | Unhandled; DB error -> 500. |
-| `chat(p, question, history)` (the LangGraph run) | Unhandled; embedding, Pinecone, Postgres, Bedrock chat or output-guardrail errors all become 500. A second input check inside the graph (`graph.guard`) can also raise the same 400 `HTTPException`. |
+| `ensure_conversation` | Another user's `conversation_id` -> 404. DB error -> 503. |
+| `history`, `chat(p, question, history)` (the LangGraph run) | Caught: database errors -> 503, everything else (embedding, Pinecone, Bedrock, output guardrail) -> 502 with a generic message. The full exception is logged and a trace with `status='error'` is saved. A second input check inside the graph (`graph.guard`) can also raise the same 400 `HTTPException`. |
 | Output guardrail replacement | Not an exception: if `result['answer']` equals the fixed blocked message, status is set to `guardrail_blocked` and `sources` is emptied. The match is a string comparison, so it depends on the message in `guardrails.check_output` staying identical. |
-| `save_turn` | Unhandled; DB error -> 500 (the answer was generated but is lost to the client). |
+| `save_turn` | Caught with the step above: DB error -> 503 (the answer was generated but is lost to the client). |
 | `save_trace` | Never raises (see 3.6). If it fails, `trace_id` is `None` in the response. |
 
-Note that if `chat()` raises, the user and conversation rows already exist but **no trace is written** (`save_trace` is only called on success, and its `error=` argument is never passed from `main.py`).
+If the answering step fails, the conversation row already exists (created by `ensure_conversation`) and an error trace is written, but the question is not saved as a message. The identity used for retrieval and ACLs is the authenticated caller's `Principal`, not a fixed demo user.
 
 **Pinecone admin endpoints (`_pinecone_call`, lines 164-168)**
 Wraps `vector.list_namespaces`, `list_indexes`, `list_projects`, `upsert` and `search` in one `try/except Exception` that raises `HTTPException(502, 'Pinecone request failed. Check server logs.') from exc`. As with ingest, the cause is only visible in the exception chain, not in an explicit log line.
@@ -164,9 +177,9 @@ There is no `try/except` anywhere in this file. Behaviour per node:
 
 ### 3.6 `app/memory.py`: chat memory and traces
 
-- `ensure_user`, `ensure_conversation`, `history`, `save_turn`, `list_messages`: no `try/except`. They rely on `get_connection` for rollback and printing; callers see the `psycopg.Error`. Idempotence is handled in SQL rather than in Python: `ON CONFLICT (external_id) DO UPDATE`, `ON CONFLICT (conversation_id) DO NOTHING`.
+- `ensure_conversation`, `history`, `save_turn`, `list_messages`, `check_feedback_target`: no `try/except`; callers see the `psycopg.Error` and `main.py` maps it to 503. Ownership failures raise `ConversationNotFound` / `MessageNotFound`, which `main.py` maps to 404. `ensure_conversation` uses `ON CONFLICT (conversation_id) DO NOTHING` and then checks the owner, so a foreign conversation id is rejected. `ensure_user` no longer exists; users come from `rag.users` through `app/auth.py`.
 - `save_turn` inserts both messages and updates the conversation in a single connection block, so either all of it is saved or none.
-- `save_trace` is the one function designed to **never raise into the request**: its body is in `try/except Exception as exc: print(f'[WARN] Could not save trace: {exc}')` and it implicitly returns `None`. The trace row and all `rag.retrieved_chunks` rows are written in one transaction, so a failure leaves no half-written trace. It also has an `error` parameter that is stored as `error_message` and sets `status='error'`, but no caller currently passes it.
+- `save_trace` is the one function designed to **never raise into the request**: its body is in `try/except Exception as exc: print(f'[WARN] Could not save trace: {exc}')` and it implicitly returns `None`. The trace row and all `rag.retrieved_chunks` rows are written in one transaction, so a failure leaves no half-written trace. Its `error` parameter is stored as `error_message` and sets `status='error'`; `main.ask` passes it when answering fails. The `groups` parameter records the caller's real groups in `metadata_filter`.
 - Status mapping: `error` if an error is passed, `ok` if the answer status is `answered`, otherwise `no_results`.
 - Defensive computation: `tr.get(...)` everywhere, `total_ms` falls back to summing the stage timings, and `h.get('final_rank') or used` handles older traces without `final_rank`.
 
@@ -497,9 +510,9 @@ These are observations from reading and running the code, listed so they can be 
    - `vector.index()` only reaches `s.bedrock_embedding_model_dimension` when creating or validating the index, and `worker.ingest.ingest_html_file` reads it when creating the run row (this error occurs **before** the document is marked `pending`, so it would not be recorded as a `failed` document).
    - `vector.list_projects` uses `getattr(..., None)` so it is safe, but the Pinecone admin credentials can never be supplied through settings.
 2. **`app.aws.bedrock_embed` does not exist**, but `models.embed_batch` imports it when `EMBEDDING_PROVIDER` is not `bge` -> `ImportError`.
-3. **Ingest and delete failures before `ingest_html_file` are not logged** (Confluence API errors, S3 errors); the 502 text tells users to check logs that do not contain the cause. Adding `log.exception` in `main.ingest`, `main.delete_document_endpoint` and `_pinecone_call` would close this.
-4. **`/api/chat` writes no trace on failure** and `save_trace(error=...)` is unused, so failed requests are invisible in `rag.query_traces`.
-5. **No global exception handler** and several endpoints (`/api/documents`, `/api/feedback`, `/api/admin/metrics`) turn database errors into plain 500s. An invalid `message_id` in feedback returns 500 rather than a 4xx.
+3. **Ingest failures before `ingest_html_file` are not logged** (Confluence API errors, S3 errors). `delete_document_endpoint` and `_pinecone_call` now log with `log.exception`; `main.ingest` already did.
+4. ~~`/api/chat` writes no trace on failure.~~ Fixed: failures are saved as `status='error'` traces.
+5. ~~Several endpoints turned database errors into plain 500s; an invalid feedback `message_id` returned 500.~~ Fixed: 503 for database errors, 404 for an unknown or foreign message. There is still no global exception handler.
 6. **Guardrail cache stores failures**: `aws_guardrails.check_input` is `lru_cache`d, so a transient Bedrock failure is remembered per question (3.12).
 7. **`ingest_html_file` failure handler is not itself protected**: if the database is the cause of the failure, the final `UPDATE ... status='failed'` raises and replaces the original exception, and the document stays `pending`.
 8. **`storage.delete_prefix` ignores per-object delete errors** returned in the `Errors` list of `delete_objects`.
