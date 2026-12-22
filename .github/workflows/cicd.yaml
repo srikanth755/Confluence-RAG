@@ -142,6 +142,15 @@ jobs:
       # PULL IMAGE
       # ----------------------------------------
 
+      - name: Free Disk Space
+        run: |
+          df -h / /var/lib/docker /var/lib/containerd 2>/dev/null || true
+          # Images of running containers (app, jaeger) are kept; everything else goes.
+          docker image prune -af
+          docker builder prune -af || true
+          docker volume prune -f || true
+          df -h / || true
+
       - name: Pull Docker Image
         env:
           IMAGE: ${{ steps.image.outputs.image }}
@@ -404,4 +413,4 @@ jobs:
 
       - name: Clean Unused Docker Images
         run: |
-          docker image prune -f
+          docker image prune -af
