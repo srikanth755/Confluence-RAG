@@ -33,39 +33,57 @@ def _config():
     return s.confluence_base_url.rstrip('/'), (s.confluence_email, s.confluence_api_token)
 
 
+def _host(base: str) -> str:
+    return base.rsplit('/wiki', 1)[0]
+
+
+def _paginate(client: httpx.Client, base: str, path: str, params: dict | None = None):
+    """Yield every result of a v2 list endpoint, following cursor-based `_links.next`."""
+    url, params = f'{base}/api/v2{path}', dict(params or {})
+    while url:
+        r = client.get(url, params=params)
+        r.raise_for_status()
+        body = r.json()
+        yield from body.get('results', [])
+        nxt = body.get('_links', {}).get('next')
+        # `next` is a full path (/wiki/api/v2/...?cursor=...) that already carries the query.
+        url, params = (_host(base) + nxt if nxt else None), None
+
+
 def get_page_details(page_id: str) -> dict:
     """Return confluence_page_id, space_key, title, url, confluence_version, author, labels."""
     base, auth = _config()
     with httpx.Client(auth=auth, timeout=30, follow_redirects=True) as client:
-        r = client.get(f'{base}/rest/api/content/{page_id}',
-                       params={'expand': 'space,version,history,metadata.labels'})
+        r = client.get(f'{base}/api/v2/pages/{page_id}')
         r.raise_for_status()
         data = r.json()
 
-        label_data = data.get('metadata', {}).get('labels', {})
-        labels = [l['name'] for l in label_data.get('results', [])]
-        # Labels are paginated (25 by default); fetch the rest if present.
-        if label_data.get('_links', {}).get('next'):
-            start = len(labels)
-            while True:
-                lr = client.get(f'{base}/rest/api/content/{page_id}/label',
-                                params={'start': start, 'limit': 200})
-                lr.raise_for_status()
-                results = lr.json().get('results', [])
-                if not results:
-                    break
-                labels.extend(l['name'] for l in results)
-                start += len(results)
+        sr = client.get(f'{base}/api/v2/spaces/{data["spaceId"]}')
+        sr.raise_for_status()
+        space_key = sr.json()['key']
+
+        labels = [l['name'] for l in _paginate(client, base, f'/pages/{page_id}/labels', {'limit': 250})]
+
+        # v2 only gives the creator's accountId; resolve the display name (best effort).
+        author = None
+        account_id = data.get('authorId')
+        if account_id:
+            try:
+                ur = client.get(f'{base}/rest/api/user', params={'accountId': account_id})
+                if ur.is_success:
+                    author = ur.json().get('displayName')
+            except httpx.HTTPError:
+                log.warning('Could not resolve author for page %s', page_id)
 
     links = data.get('_links', {})
     return {
-        'confluence_page_id': data['id'],
-        'space_key': data['space']['key'],
+        'confluence_page_id': str(data['id']),
+        'space_key': space_key,
         'title': data['title'],
         'url': links.get('base', base) + links.get('webui', ''),
         'confluence_version': data['version']['number'],
-        # Original creator; use data['version']['by'] for the last editor instead.
-        'author': data['history']['createdBy'].get('displayName'),
+        # Original creator (authorId); use data['version']['authorId'] for the last editor instead.
+        'author': author,
         'labels': labels,
     }
 
@@ -73,18 +91,9 @@ def get_page_details(page_id: str) -> dict:
 def list_all_page_ids() -> list[str]:
     """IDs of every current (not trashed/archived) page, across all spaces the API token can see."""
     base, auth = _config()
-    ids, start = [], 0
     with httpx.Client(auth=auth, timeout=60, follow_redirects=True) as client:
-        while True:
-            r = client.get(f'{base}/rest/api/content',
-                           params={'type': 'page', 'status': 'current', 'start': start, 'limit': 100})
-            r.raise_for_status()
-            results = r.json().get('results', [])
-            if not results:
-                break
-            ids.extend(str(p['id']) for p in results)
-            start += len(results)
-    return ids
+        return [str(p['id']) for p in _paginate(client, base, '/pages',
+                                                {'status': 'current', 'limit': 250})]
 
 
 def _safe_name(text: str, limit: int = 80) -> str:
@@ -97,27 +106,21 @@ def download_attachments(page_id: str, dest_dir: Path) -> dict:
     Returns {original attachment title: local file name}.
     """
     base, auth = _config()
-    host = base.rsplit('/wiki', 1)[0]
+    host = _host(base)
     saved = {}
     with httpx.Client(auth=auth, timeout=120, follow_redirects=True) as client:
-        start = 0
-        while True:
-            r = client.get(f'{base}/rest/api/content/{page_id}/child/attachment',
-                           params={'start': start, 'limit': 100})
-            r.raise_for_status()
-            results = r.json().get('results', [])
-            if not results:
-                break
-            for att in results:
-                # Keep the file name, strip any path characters.
-                fname = Path(att['title']).name
-                resp = client.get(f"{host}/wiki{att['_links']['download']}")
-                resp.raise_for_status()
-                dest_dir.mkdir(parents=True, exist_ok=True)
-                (dest_dir / fname).write_bytes(resp.content)
-                saved[att['title']] = fname
-                log.info('Saved attachment %s (%d bytes)', fname, len(resp.content))
-            start += len(results)
+        for att in _paginate(client, base, f'/pages/{page_id}/attachments', {'limit': 250}):
+            # Keep the file name, strip any path characters.
+            fname = Path(att['title']).name
+            link = att.get('downloadLink') or att['_links']['download']
+            if not link.startswith('/wiki'):
+                link = '/wiki' + link
+            resp = client.get(host + link)
+            resp.raise_for_status()
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            (dest_dir / fname).write_bytes(resp.content)
+            saved[att['title']] = fname
+            log.info('Saved attachment %s (%d bytes)', fname, len(resp.content))
     return saved
 
 
@@ -128,11 +131,10 @@ def download_page_html(page_id: str, dest_dir: Path, title: str = '') -> Path:
     """
     base, auth = _config()
     with httpx.Client(auth=auth, timeout=60, follow_redirects=True) as client:
-        r = client.get(f'{base}/rest/api/content/{page_id}',
-                       params={'expand': 'body.export_view'})
+        r = client.get(f'{base}/api/v2/pages/{page_id}', params={'body-format': 'view'})
         r.raise_for_status()
         data = r.json()
-    body = data['body']['export_view']['value']
+    body = data['body']['view']['value']
     page_title = title or data['title']
 
     files_dir = dest_dir / 'attachments'
