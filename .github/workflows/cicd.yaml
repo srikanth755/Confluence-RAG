@@ -188,6 +188,25 @@ jobs:
           MODEL_DEVICE: ${{ secrets.MODEL_DEVICE }}
           MODEL_USE_FP16: ${{ secrets.MODEL_USE_FP16 }}
 
+          # AGENTIC RAG
+          AGENTIC_RAG_ENABLED: ${{ secrets.AGENTIC_RAG_ENABLED }}
+          AGENT_PLANNER_ENABLED: ${{ secrets.AGENT_PLANNER_ENABLED }}
+          AGENT_GRADE_ANSWER: ${{ secrets.AGENT_GRADE_ANSWER }}
+          AGENT_ANSWER_RETRIES: ${{ secrets.AGENT_ANSWER_RETRIES }}
+          AGENT_SUMMARIZE_HISTORY: ${{ secrets.AGENT_SUMMARIZE_HISTORY }}
+          AGENT_SUMMARY_MAX_MESSAGES: ${{ secrets.AGENT_SUMMARY_MAX_MESSAGES }}
+          WEB_SEARCH_ENABLED: ${{ secrets.WEB_SEARCH_ENABLED }}
+          WEB_SEARCH_MAX_RESULTS: ${{ secrets.WEB_SEARCH_MAX_RESULTS }}
+          WEB_SEARCH_MAX_PAGES: ${{ secrets.WEB_SEARCH_MAX_PAGES }}
+          AGENT_MAX_STEPS: ${{ secrets.AGENT_MAX_STEPS }}
+          AGENT_MAX_TOOL_CALLS: ${{ secrets.AGENT_MAX_TOOL_CALLS }}
+          BEDROCK_AGENT_MODEL: ${{ secrets.BEDROCK_AGENT_MODEL }}
+          BEDROCK_GRADER_MODEL: ${{ secrets.BEDROCK_GRADER_MODEL }}
+          AGENT_GRADE_RETRIEVAL: ${{ secrets.AGENT_GRADE_RETRIEVAL }}
+          AGENT_MAX_PASSAGES: ${{ secrets.AGENT_MAX_PASSAGES }}
+          AGENT_PAGE_MAX_CHARS: ${{ secrets.AGENT_PAGE_MAX_CHARS }}
+          AGENT_TOOL_TEXT_CHARS: ${{ secrets.AGENT_TOOL_TEXT_CHARS }}
+
           # Pinecone
           PINECONE_API_KEY: ${{ secrets.PINECONE_API_KEY }}
           PINECONE_INDEX_NAME: ${{ secrets.PINECONE_INDEX_NAME }}
@@ -237,6 +256,22 @@ jobs:
             RERANKER_MIN_SCORE
             MODEL_DEVICE
             MODEL_USE_FP16
+            AGENT_TIMEOUT_SECONDS
+            AGENT_PLANNER_ENABLED
+            AGENT_GRADE_ANSWER
+            AGENT_ANSWER_RETRIES
+            AGENT_SUMMARIZE_HISTORY
+            AGENT_SUMMARY_MAX_MESSAGES
+            WEB_SEARCH_ENABLED
+            WEB_SEARCH_MAX_RESULTS
+            AGENT_MAX_STEPS
+            AGENT_MAX_TOOLCALLS
+            BEDROCK_AGENT_MODEL
+            BEDROCK_GRADER_MODEL
+            AGENT_GRADE_RETRIEVAL
+            AGENT_MAX_PASSAGES
+            AGENT_PAGE_MAX_CHARS
+            AGENT_TOOL_TEXT_CHARS
             PINECONE_API_KEY
             PINECONE_INDEX_NAME
             PINECONE_CLOUD
@@ -344,6 +379,25 @@ jobs:
           MODEL_DEVICE: ${{ secrets.MODEL_DEVICE }}
           MODEL_USE_FP16: ${{ secrets.MODEL_USE_FP16 }}
 
+          # AGENTIC RAG
+          AGENTIC_RAG_ENABLED: ${{ secrets.AGENTIC_RAG_ENABLED }}
+          AGENT_PLANNER_ENABLED: ${{ secrets.AGENT_PLANNER_ENABLED }}
+          AGENT_GRADE_ANSWER: ${{ secrets.AGENT_GRADE_ANSWER }}
+          AGENT_ANSWER_RETRIES: ${{ secrets.AGENT_ANSWER_RETRIES }}
+          AGENT_SUMMARIZE_HISTORY: ${{ secrets.AGENT_SUMMARIZE_HISTORY }}
+          AGENT_SUMMARY_MAX_MESSAGES: ${{ secrets.AGENT_SUMMARY_MAX_MESSAGES }}
+          WEB_SEARCH_ENABLED: ${{ secrets.WEB_SEARCH_ENABLED }}
+          WEB_SEARCH_MAX_RESULTS: ${{ secrets.WEB_SEARCH_MAX_RESULTS }}
+          WEB_SEARCH_MAX_PAGES: ${{ secrets.WEB_SEARCH_MAX_PAGES }}
+          AGENT_MAX_STEPS: ${{ secrets.AGENT_MAX_STEPS }}
+          AGENT_MAX_TOOL_CALLS: ${{ secrets.AGENT_MAX_TOOL_CALLS }}
+          BEDROCK_AGENT_MODEL: ${{ secrets.BEDROCK_AGENT_MODEL }}
+          BEDROCK_GRADER_MODEL: ${{ secrets.BEDROCK_GRADER_MODEL }}
+          AGENT_GRADE_RETRIEVAL: ${{ secrets.AGENT_GRADE_RETRIEVAL }}
+          AGENT_MAX_PASSAGES: ${{ secrets.AGENT_MAX_PASSAGES }}
+          AGENT_PAGE_MAX_CHARS: ${{ secrets.AGENT_PAGE_MAX_CHARS }}
+          AGENT_TOOL_TEXT_CHARS: ${{ secrets.AGENT_TOOL_TEXT_CHARS }}
+
           # Pinecone
           PINECONE_API_KEY: ${{ secrets.PINECONE_API_KEY }}
           PINECONE_INDEX_NAME: ${{ secrets.PINECONE_INDEX_NAME }}
@@ -396,6 +450,23 @@ jobs:
             -e RERANKER_MIN_SCORE \
             -e MODEL_DEVICE \
             -e MODEL_USE_FP16 \
+            -e AGENT_TIMEOUT_SECONDS \
+            -e AGENT_PLANNER_ENABLED \
+            -e AGENT_GRADE_ANSWER \
+            -e AGENT_ANSWER_RETRIES \
+            -e AGENT_SUMMARIZE_HISTORY \
+            -e AGENT_SUMMARY_MAX_MESSAGES \
+            -e WEB_SEARCH_ENABLED \
+            -e WEB_SEARCH_MAX_RESULTS \
+            -e WEB_SEARCH_MAX_PAGES \
+            -e AGENT_MAX_STEPS \
+            -e AGENT_MAX_TOOL_CALLS \
+            -e BEDROCK_AGENT_MODEL \
+            -e BEDROCK_GRADER_MODEL \
+            -e AGENT_GRADE_RETRIEVAL \
+            -e AGENT_MAX_PASSAGES \
+            -e AGENT_PAGE_MAX_CHARS \
+            -e AGENT_TOOL_TEXT_CHARS \
             -e PINECONE_API_KEY \
             -e PINECONE_INDEX_NAME \
             -e PINECONE_CLOUD \

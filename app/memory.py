@@ -2,6 +2,7 @@
 import json
 import re
 import uuid
+from collections import OrderedDict
 from app.db import get_connection
 from app.config import settings
 from app.models import embedding_model_name
@@ -29,14 +30,41 @@ def ensure_conversation(conversation_id: uuid.UUID, user_id: uuid.UUID, title: s
         raise ConversationNotFound()
 
 
+_summaries: OrderedDict = OrderedDict()   # (conversation_id, oldest recent message_id) -> summary; per process
+_SUMMARY_CACHE_SIZE = 256
+
+
 def history(conversation_id: uuid.UUID, user_id: uuid.UUID):
-    """Recent turns of a conversation the user owns (empty if it is not theirs)."""
+    """Recent turns of a conversation the user owns (empty if it is not theirs).
+
+    With AGENT_SUMMARIZE_HISTORY, older turns that no longer fit in MEMORY_TURNS are condensed into one leading
+    {'role': 'summary'} entry, so long conversations keep their context. The summary is cached in memory per
+    process and only recomputed when the window moves.
+    """
+    cfg = settings()
     with get_connection() as conn:
-        return conn.execute("""SELECT role::text AS role, content FROM (
+        recent = conn.execute("""SELECT message_id, role::text AS role, content FROM (
             SELECT m.message_id, m.role, m.content FROM rag.messages m
             JOIN rag.conversations c USING (conversation_id)
             WHERE m.conversation_id=%s AND c.user_id=%s ORDER BY m.message_id DESC LIMIT %s
-        ) recent ORDER BY message_id ASC""", (conversation_id, user_id, settings().memory_turns * 2)).fetchall()
+        ) recent ORDER BY message_id ASC""", (conversation_id, user_id, cfg.memory_turns * 2)).fetchall()
+        older = []
+        if cfg.agent_summarize_history and recent:
+            older = conn.execute("""SELECT role::text AS role, content FROM (
+                SELECT m.message_id, m.role, m.content FROM rag.messages m
+                WHERE m.conversation_id=%s AND m.message_id < %s ORDER BY m.message_id DESC LIMIT %s
+            ) o ORDER BY message_id ASC""", (conversation_id, recent[0]['message_id'], cfg.agent_summary_max_messages)).fetchall()
+    turns = [{'role': r['role'], 'content': r['content']} for r in recent]
+    if not older:
+        return turns
+    key = (str(conversation_id), recent[0]['message_id'])
+    if key not in _summaries:
+        from app.agent_planner import summarize_history   # local import: agent_planner -> aws, no cycle at load time
+        _summaries[key] = summarize_history(older)
+        while len(_summaries) > _SUMMARY_CACHE_SIZE:
+            _summaries.popitem(last=False)
+    summary = _summaries[key]
+    return ([{'role': 'summary', 'content': summary}] if summary else []) + turns
 
 
 def save_turn(conversation_id: uuid.UUID, question: str, response: str, citations=None) -> tuple[int, int]:
@@ -84,7 +112,10 @@ def save_trace(conversation_id, user_id, user_msg_id, assistant_msg_id, question
     s = settings()
     cited = {int(n) for n in re.findall(r'\[(\d+)\]', answer or '')}
     retrieved = tr.get('retrieved', [])
-    ok_status = 'error' if error else ('ok' if status == 'answered' else 'no_results')
+    ok_status = 'error' if error else ('ok' if status in ('answered', 'needs_clarification') else 'no_results')
+
+    def add(a, b):   # None only if neither value was recorded (error traces have none)
+        return None if a is None and b is None else (a or 0) + (b or 0)
     # total_ms is measured around the whole graph run; fall back to summing the stages we know about.
     total = tr.get('total_ms') or sum(tr.get(k) or 0 for k in ('embed_ms', 'retrieval_ms', 'rerank_ms', 'llm_ms'))
     try:
@@ -97,8 +128,10 @@ def save_trace(conversation_id, user_id, user_msg_id, assistant_msg_id, question
                 (conversation_id, user_msg_id, assistant_msg_id, user_id, question, tr.get('query'),
                  embedding_model_name(), s.pinecone_index_name, 'tenant-default', s.reranker_top_n,
                  json.dumps({'allowed_groups': list(groups)}), s.bedrock_chat_model,
-                 tr.get('prompt_tokens'), tr.get('completion_tokens'), tr.get('embed_ms'), tr.get('retrieval_ms'),
-                 tr.get('rerank_ms'), tr.get('llm_ms'), total, ok_status, error, APP_VERSION)).fetchone()['trace_id']
+                 add(tr.get('prompt_tokens'), tr.get('agent_input_tokens')),
+                 add(tr.get('completion_tokens'), tr.get('agent_output_tokens')), tr.get('embed_ms'), tr.get('retrieval_ms'),
+                 tr.get('rerank_ms'), add(tr.get('llm_ms'), tr.get('agent_llm_ms')), total, ok_status, error,
+                 APP_VERSION)).fetchone()['trace_id']
             used = 0
             for rank, h in enumerate(retrieved, 1):
                 if h['used']: used += 1
@@ -109,6 +142,26 @@ def save_trace(conversation_id, user_id, user_msg_id, assistant_msg_id, question
                     rerank_score,used_in_prompt,cited_in_answer) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
                     (trace_id, rank, h['chunk_id'], h['document_id'], h['score'], h.get('rerank_score'), h['used'],
                      h['used'] and prompt_pos in cited))
-        return trace_id
     except Exception as exc:
         print(f'[WARN] Could not save trace: {exc}')
+        return None
+    _save_agent_trace(trace_id, tr)
+    return trace_id
+
+
+def _save_agent_trace(trace_id, tr):
+    """Store the agent's plan, tool calls and answer grade in query_traces.agent_trace (infra/migrations/002).
+
+    Separate transaction on purpose: if the column does not exist yet (migration not applied) only this
+    update fails, and the trace row written above is kept.
+    """
+    keys = ('intent', 'sub_questions', 'agent_steps', 'agent_tool_calls', 'agent_tool_failures', 'agent_timed_out', 'agent_log', 'answer_grade', 'answer_attempts',
+            'plan_ms', 'agent_llm_ms', 'answer_ms', 'agent_input_tokens', 'agent_output_tokens')
+    if not any(k in tr for k in keys):
+        return   # the run failed before the graph produced a trace
+    try:
+        with get_connection() as conn:
+            conn.execute("UPDATE rag.query_traces SET agent_trace=%s::jsonb WHERE trace_id=%s",
+                         (json.dumps({k: tr[k] for k in keys if k in tr}, default=str), trace_id))
+    except Exception as exc:
+        print(f'[WARN] Could not save agent trace (run scripts/migrate_agent_trace.py): {exc}')

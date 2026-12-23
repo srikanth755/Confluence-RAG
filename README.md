@@ -2,7 +2,7 @@
 
 A Retrieval-Augmented Generation (RAG) application that lets users ask questions about their **Confluence pages** and get readable answers with **numbered citations** back to the source page and section.
 
-Pages are fetched from Confluence, split into heading-aware chunks, embedded with **Amazon Bedrock**, and indexed in **Pinecone** (vectors) and **PostgreSQL on AWS RDS** (metadata, conversations, traces, feedback). Answers are produced by a **LangGraph** pipeline with input/output guardrails, conversation memory, and **OpenTelemetry** tracing.
+Pages are fetched from Confluence, split into heading-aware chunks, embedded with **Amazon Bedrock**, and indexed in **Pinecone** (vectors) and **PostgreSQL on AWS RDS** (metadata, conversations, traces, feedback). Answers are produced by a **LangGraph agent** that plans the question, chooses retrieval tools, checks its own answer, and runs behind input/output guardrails with conversation memory and **OpenTelemetry** tracing.
 
 ---
 
@@ -10,7 +10,7 @@ Pages are fetched from Confluence, split into heading-aware chunks, embedded wit
 
 - **Confluence ingestion** – fetch a page by ID, clean the HTML, chunk by heading hierarchy (h1–h6), embed, and index. Re-ingestion is version-aware (`force` to override).
 - **Cited answers** – each answer lists its sources (title, section, excerpt) as `[1]`, `[2]`, … references.
-- **LangGraph RAG pipeline** – `guard → retrieve → generate → validate`, with a `no_evidence` branch when nothing relevant is found.
+- **Agentic RAG** – a LangGraph agent plans the question, picks tools (semantic and keyword search, page reads, calculator, clarifying questions), grades its own retrieval and answer, and retries when the answer is weak. See [Agentic RAG](#agentic-rag).
 - **Access-control filtering** – retrieval is filtered by tenant namespace, `allowed_groups`, and `owner_sub` metadata.
 - **Guardrails** – blocks prompt-injection / secret-exfiltration requests on input, and blocks private keys, AWS keys, and passwords on output.
 - **Conversation memory** – persisted per conversation; short follow-ups such as "summarize that" work (`MEMORY_TURNS`).
@@ -37,8 +37,8 @@ Pages are fetched from Confluence, split into heading-aware chunks, embedded wit
                      │                  traces, feedback
                      │                           ▲
  Browser ──▶ FastAPI (app/main.py) ──▶ LangGraph (app/graph.py)
-                                          guard → retrieve ─┬▶ generate → validate → answer + sources
-                                                            └▶ no_evidence
+                                          guard → plan → agent ⇄ tools → select → generate
+                                                         → check_answer → validate → answer + sources
                                                 │
                                                 └▶ Bedrock chat model (Nova)
 
@@ -65,7 +65,9 @@ Pages are fetched from Confluence, split into heading-aware chunks, embedded wit
 Confluence-RAG/
 ├── app/
 │   ├── main.py            # FastAPI routes
-│   ├── graph.py           # LangGraph RAG pipeline
+│   ├── graph.py           # LangGraph agent: plan, tool loop, answer check
+│   ├── agent_tools.py     # agent tools (search, keyword, pages, calculator, ...)
+│   ├── agent_planner.py   # question planner, answer grader, history summarizer
 │   ├── rag.py             # chat entry point
 │   ├── aws.py             # Bedrock embed + answer calls
 │   ├── vector.py          # Pinecone index, upsert, ACL-filtered search
@@ -231,12 +233,33 @@ The response contains `answer`, `sources` (index, title, section, excerpt), `sta
 3. Embed each chunk with Bedrock and upsert to Pinecone (namespace `tenant-<tenant>`) with ACL metadata.
 4. Record the document, chunks, and ingestion run in PostgreSQL.
 
-**Question answering** ([app/graph.py](app/graph.py))
-1. `guard` – reject prompt-injection / secret-exfiltration attempts.
-2. `retrieve` – embed the question (plus the previous user question for follow-ups), query Pinecone with the ACL filter, drop hits below `min_relevance`.
-3. `generate` – prompt the Bedrock chat model with numbered evidence and recent history; the model cites `[n]`.
-4. `validate` – block answers that leak keys or passwords.
-5. If no passages pass the threshold, return a "no supporting evidence" answer instead of guessing.
+### Agentic RAG
+
+Question answering is a LangGraph agent ([app/graph.py](app/graph.py)). There is no fixed retrieve-then-generate path: the model decides what to search for and when it has enough.
+
+```
+guard → plan ─┬▶ chitchat / out_of_scope ─▶ validate
+              └▶ agent ⇄ tools ─┬▶ clarify (ask_user) ─▶ validate
+                                └▶ select ─▶ generate ─▶ check_answer ─┬▶ validate
+                                                  ▲                    └▶ retry ─▶ agent
+                                                  └─ (no passages) ▶ no_evidence
+```
+
+- **guard** – reject prompt-injection / secret-exfiltration attempts.
+- **plan** ([app/agent_planner.py](app/agent_planner.py)) – one small LLM call that routes the question, rewrites follow-ups into a standalone question and splits multi-part questions.
+- **agent ⇄ tools** – the model picks tools ([app/agent_tools.py](app/agent_tools.py)): `search_confluence`, `keyword_search`, `get_page`, `get_neighbor_chunks`, `find_documents`, `calculator`, `ask_user` (needs `HITL_ENABLED`) and `web_search` (off unless `WEB_SEARCH_ENABLED` + `TAVILY_API_KEY`; it sends the query to Tavily). Each search is graded and the verdict is fed back so the agent can rewrite the query. Bounded by `AGENT_MAX_STEPS` and `AGENT_MAX_TOOL_CALLS`.
+- **select** – keep the best `AGENT_MAX_PASSAGES` passages and build the numbered sources.
+- **generate** – prompt the Bedrock chat model with numbered evidence and recent history; the model cites `[n]`. If no passages were found, `no_evidence` returns "I could not find supporting evidence" instead of guessing.
+- **check_answer** – grades the draft for groundedness and completeness. A failed draft sends the agent back to search again (`AGENT_ANSWER_RETRIES`); if it is still ungrounded, a caveat is appended.
+- **validate** – block answers that leak keys or passwords.
+- **Memory** – turns older than `MEMORY_TURNS` are summarized (`AGENT_SUMMARIZE_HISTORY`).
+- **Trace** – plan, tool calls and grades are stored in `rag.query_traces.agent_trace`. Apply the column once with `python scripts/migrate_agent_trace.py`; until then everything else works and only that field is skipped.
+
+- **Deadline** – `AGENT_TIMEOUT_SECONDS` (default 40, `0` = off) is checked between steps. Once it passes, the agent stops gathering, skips the answer check and answers from what it has (`agent_timed_out` in the trace). A call already in flight is not interrupted, only bounded by `AWS_READ_TIMEOUT`, so keep your proxy or load-balancer timeout comfortably above the deadline.
+- **Bedrock resilience** – every boto3 client uses adaptive retries (`AWS_MAX_ATTEMPTS`, default 5) and timeouts (`AWS_CONNECT_TIMEOUT`, `AWS_READ_TIMEOUT`), because one question makes several Bedrock calls.
+- **Guardrail** – `/api/chat` runs the input guardrail once, before opening the conversation, and tells the graph to skip its own check (`chat(..., input_checked=True)`). Other callers, such as the RAGAS eval, still get the graph's check.
+
+The caller's tenant and groups are injected by the server, never chosen by the model, and every tool applies the same ACL. Offline tests: `python -m pytest test/test_agent_graph.py`.
 
 > **Note:** identity is a single demo principal (`demo-user`, group `workspace`, tenant `default`) defined in [app/main.py](app/main.py). The ACL plumbing is in place, but real authentication is not implemented. Guardrails are deterministic regex checks and are not a substitute for IAM or auth.
 
@@ -271,11 +294,15 @@ See [docs/DEPLOY_AWS.md](docs/DEPLOY_AWS.md) and [docs/Phase1_Infra_Setup.md](do
 
 | Doc | Contents |
 |---|---|
+| [docs/AGENTIC_RAG.md](docs/AGENTIC_RAG.md) | Agentic RAG: graph, tools, limits, security model, settings, traces |
 | [docs/SETUP.md](docs/SETUP.md) | Local setup walkthrough |
 | [docs/Phase1_Infra_Setup.md](docs/Phase1_Infra_Setup.md) | AWS infrastructure setup |
 | [docs/AWS_Postgres_SQLTools_setup.md](docs/AWS_Postgres_SQLTools_setup.md) | Connecting to RDS with SQLTools |
 | [docs/Postgres tables and fields reference.md](docs/Postgres%20tables%20and%20fields%20reference.md) | Database schema reference |
 | [docs/postgres_fallbacks.md](docs/postgres_fallbacks.md) | Database fallback behaviour |
+| [docs/error_handling.md](docs/error_handling.md) | Error handling, file by file, including the agent |
+| [docs/GUARDRAILS.md](docs/GUARDRAILS.md) | Guardrail design and evaluation |
+| [docs/ragas_evals.md](docs/ragas_evals.md) | RAGAS evaluation method and results |
 | [docs/DEPLOY_AWS.md](docs/DEPLOY_AWS.md) | Deployment guide |
 | [docs/complete_implemetation_steps.md](docs/complete_implemetation_steps.md) | Implementation history |
 

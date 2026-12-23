@@ -118,6 +118,29 @@ def _only_ingested(hits):
     ok = {r['document_id'] for r in rows}
     return [h for h in hits if h['metadata'].get('document_id') in ok]
 
+def accessible_chunk_ids(tenant, chunk_ids, groups, owner):
+    """Return the subset of chunk_ids the caller may read, using the same ACL fields search() filters on.
+
+    Used by tools that read Postgres directly (get_page, find_documents), where Pinecone's query filter
+    is not applied. Fails closed: if the ACL cannot be read, no id is returned as accessible because the
+    exception propagates to the caller. It is deliberately not turned into an empty set, which callers
+    would report as "not found" and so hide a Pinecone outage.
+    """
+    chunk_ids = list(dict.fromkeys(chunk_ids))
+    allowed, groups = set(), set(groups)
+    try:
+        for i in range(0, len(chunk_ids), 100):
+            res = index().fetch(ids=chunk_ids[i:i + 100], namespace=namespace(tenant))
+            for cid, vec in (getattr(res, 'vectors', None) or {}).items():
+                meta = getattr(vec, 'metadata', None) or {}
+                if groups & set(meta.get('allowed_groups') or []) or (owner and meta.get('owner_sub') == owner):
+                    allowed.add(cid)
+    except Exception:
+        log.exception('ACL fetch failed; no access granted')
+        raise
+    return allowed
+
+
 def delete_document(tenant, ids):
     if ids:
         index().delete(ids=ids, namespace=namespace(tenant))

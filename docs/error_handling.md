@@ -1,6 +1,6 @@
 # Error handling, file by file
 
-This document describes how every source file in Confluence-RAG detects, converts, logs, swallows or propagates errors. It was written from the code as it stands today; line numbers are given where they help you find the code.
+This document describes how every source file in Confluence-RAG detects, converts, logs, swallows or propagates errors. It was written from the code as it stands today, including the agentic question-answering flow described in [AGENTIC_RAG.md](AGENTIC_RAG.md); line numbers are given where they help you find the code.
 
 Contents
 
@@ -28,8 +28,11 @@ The code follows a small number of recurring patterns. Knowing them makes the pe
 | **Graceful degradation (swallow and fall back)** | `models.rerank`, `aws_guardrails._check` (fail-open), `memory.save_trace`, `main._warm_models`, `vector.list_projects` | A non-essential component failing must not break the user's request. |
 | **Translate to a generic HTTP error** | `main.ready` (503), `main.ingest`, `main.delete_document_endpoint`, `main._pinecone_call` (502), guardrail block (400) | Internal details are hidden from the client; the original exception is chained with `from exc`. |
 | **Record and re-raise** | `observability.trace`, `worker.ingest.ingest_html_file` | Error is stored (span status, `failed` row) and then raised again. |
-| **Collect per-item errors and continue** | `worker.sync.sync_all`, `retieval_eval_metrics`, `test_db_concurrency.worker`, `run_guardrail_eval.aws_guard` | One bad page or row does not stop a batch; failures are summarised at the end. |
-| **Let it propagate** | Most DB helpers in `memory.py`, `storage.py`, `confluence.py`, `aws.answer` | The caller (or FastAPI's default handler, which returns 500) deals with it. |
+| **Advisory LLM steps that fail open** | `agent_planner.plan_question`, `grade_answer`, `summarize_history`, `agent_tools.grade_retrieval` | A model error or a reply that is not valid JSON turns the step into a no-op (treat as a document question, accept the draft, no summary, verdict `unknown`). The question is still answered. |
+| **Tool errors go back to the model, outages are not hidden** | `agent_tools.run_tool`, `graph.select` | `run_tool` never raises: bad arguments (`ToolInputError`) become text the agent can react to, and any other exception is logged, shown to the agent only as a generic text, and kept on the output (`failed=True`, `exc`). If the loop ends with no passages and no retrieval call ever succeeded, `select` re-raises the original exception (3.5). |
+| **Bounded loops** | agent tool loop, answer retry, `AGENT_TIMEOUT_SECONDS` in `graph.py` | Steps, tool calls, retries, passages and wall-clock time are capped, so the agent cannot loop forever. |
+| **Collect per-item errors and continue** | `worker.sync.sync_all`, `retrieval_eval_metrics`, `test_db_concurrency.worker`, `run_guardrail_eval.aws_guard` | One bad page or row does not stop a batch; failures are summarised at the end. |
+| **Let it propagate** | Most DB helpers in `memory.py`, `storage.py`, `confluence.py`, `aws.answer`, `aws.agent_step` | The caller (or FastAPI's default handler, which returns 500) deals with it. |
 
 Two things to keep in mind:
 
@@ -111,16 +114,18 @@ Database failures (`psycopg.Error`, pool timeout) are caught, logged with `log.e
 **Startup: `_auth_startup`**
 Calls `auth.validate_startup_config()`, which raises `RuntimeError` (the app does not start) if `AUTH_ENABLED=false` outside `APP_ENV=dev`, or if `ADMIN_TOKEN_HASH` is missing or not a 64-character hex digest. It then tries `auth.bootstrap_admin()`; a database failure there is logged and retried on the first request.
 
-**`POST /api/chat` (lines 108-125)**
+**`POST /api/chat`**
 Sequence and what happens when each step fails:
 
 | Step | Failure behaviour |
 |---|---|
 | Pydantic validation of `Ask` | 422 |
-| `classify_input(question)` (regex, then Bedrock) | Returns a reason string -> `HTTPException(400, 'Input guardrail blocked this request (<reason>).')`. Bedrock API errors are handled inside `aws_guardrails._check` (fail-open by default) and do not reach here. |
+| `classify_input(question)` (regex, then Bedrock) | Returns a reason string -> `HTTPException(400, 'Input guardrail blocked this request (<reason>).')`. Bedrock API errors are handled inside `aws_guardrails._check` (fail-open by default) and do not reach here. This is the only input check per request: the graph is called with `input_checked=True` so `graph.guard` does not repeat it. |
 | `ensure_conversation` | Another user's `conversation_id` -> 404. DB error -> 503. |
-| `history`, `chat(p, question, history)` (the LangGraph run) | Caught: database errors -> 503, everything else (embedding, Pinecone, Bedrock, output guardrail) -> 502 with a generic message. The full exception is logged and a trace with `status='error'` is saved. A second input check inside the graph (`graph.guard`) can also raise the same 400 `HTTPException`. |
+| `history(...)` | Database errors -> 503. A failed history summary is not an error: the summary is simply left out (3.6). |
+| `chat(p, question, history, input_checked=True)` (the agent graph) | Caught: database errors -> 503, everything else that escapes the graph (a Bedrock call that still fails after boto3's retries, the agent, `generate` or `validate` step, or **a retrieval outage**) -> 502 with a generic message. The full exception is logged and a trace with `status='error'` is saved. An error inside a single tool does not reach here as long as the question can still be answered; if no retrieval call succeeded and one hit an infrastructure error, `graph.select` re-raises the original exception (so a `psycopg` error gives 503). See 3.5 and 3.5a. |
 | Output guardrail replacement | Not an exception: if `result['answer']` equals the fixed blocked message, status is set to `guardrail_blocked` and `sources` is emptied. The match is a string comparison, so it depends on the message in `guardrails.check_output` staying identical. |
+| Other statuses | Not errors: `answered`, `no_evidence`, and `needs_clarification` (the agent called `ask_user`; the answer is the clarifying question and `sources` is empty). The deadline (`AGENT_TIMEOUT_SECONDS`) also does not produce an error: the agent stops gathering and answers from what it has. |
 | `save_turn` | Caught with the step above: DB error -> 503 (the answer was generated but is lost to the client). |
 | `save_trace` | Never raises (see 3.6). If it fails, `trace_id` is `None` in the response. |
 
@@ -138,6 +143,7 @@ No handling. A missing template would raise `jinja2.TemplateNotFound` -> 500.
 - `extra='ignore'` means unknown keys in `.env` or the environment are silently dropped. A mistyped variable name is therefore never reported; the field simply keeps its default (usually the empty string).
 - There are no required fields at the model level. Required values are checked at the point of use (`db.check_settings`, `storage._bucket`, `vector.index`, `confluence._config`, `aws.client`), each raising its own error.
 - `settings()` is `lru_cache`d, so a bad configuration fails the same way on every call until the process is restarted with a fixed environment.
+- The agentic settings (`AGENT_*`, `AWS_MAX_ATTEMPTS`, `AWS_CONNECT_TIMEOUT`, `AWS_READ_TIMEOUT`, `WEB_SEARCH_*`, `TAVILY_API_KEY`, `BEDROCK_AGENT_MODEL`, `BEDROCK_GRADER_MODEL`) all have defaults, so none is required. A non-numeric value for a numeric one (for example `AGENT_MAX_STEPS=x`) raises `ValidationError` like any other field. `AGENT_TIMEOUT_SECONDS=0` disables the deadline. `WEB_SEARCH_ENABLED=true` without `TAVILY_API_KEY` is not an error: the `web_search` tool is simply not offered. The full list is in [AGENTIC_RAG.md](AGENTIC_RAG.md#8-configuration-reference).
 - A comment in the file explains the `RDS_DB_USERNAME` name: `USERNAME` is avoided because Windows sets it itself (a configuration error that was handled by renaming).
 
 ### 3.3 `app/db.py`: PostgreSQL pool
@@ -153,34 +159,84 @@ No handling. A missing template would raise `jinja2.TemplateNotFound` -> 500.
 
 Logging here uses `print`, not the `logging` module, so these messages do not carry timestamps or levels.
 
-### 3.4 `app/aws.py`: Bedrock client and chat
+### 3.4 `app/aws.py`: Bedrock client and model calls
 
 - `client(service)` (`lru_cache`d per service name): raises `ValueError('Set both AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, or neither.')` if only one key is set. With neither, boto3's default credential chain is used (ECS/EC2 role). boto3's own errors (`NoCredentialsError`, `NoRegionError`, ...) propagate.
-- `answer(question, evidence, history)` (`@trace("answer")`): no `try/except`. `botocore.exceptions.ClientError` (throttling, access denied, model not enabled), `EndpointConnectionError` and read timeouts propagate up through `graph.generate` to `/api/chat` as a 500. The span is marked `ERROR` by the `trace` decorator.
-- The response is parsed with `resp['output']['message']['content']`; an unexpected shape would raise `KeyError`/`TypeError`.
-- Prompt-level safeguards that act as "error handling" for bad evidence: the system prompt tells the model to treat passages as untrusted data and to say it cannot find an authorized answer when evidence is insufficient; each history message is cut to 1200 characters.
+- Every client is created with a botocore `Config`: **adaptive retries** (`AWS_MAX_ATTEMPTS`, default 5), `AWS_CONNECT_TIMEOUT` (5 s) and `AWS_READ_TIMEOUT` (60 s). Throttling and transient 5xx errors are retried with back-off inside boto3, and a hung call is cut off, so one slow Bedrock request cannot stall the agent loop indefinitely. The same client factory serves Bedrock, the guardrail API and S3.
+- Three model calls, none with its own `try/except`; a `botocore.exceptions.ClientError` (access denied, model not enabled, throttling that outlasted the retries), `EndpointConnectionError` or read timeout propagates:
+  - `agent_step(system, messages, tools)` (`@trace("agent_step")`): one tool-calling turn on `BEDROCK_AGENT_MODEL` (default: the chat model). A failure ends the question with a 502 at `/api/chat`.
+  - `answer(question, evidence, history)` (`@trace("answer")`): the grounded final answer, called by the `generate` node. A failure -> 502.
+  - `grade(system, prompt, max_tokens)` (`@trace("grade")`): small deterministic call on `BEDROCK_GRADER_MODEL` (default: the chat model), used by the planner, graders and history summariser. **Their callers catch the error and fail open** (3.5b).
+- Responses are parsed with `resp['output']['message']['content']`; an unexpected shape would raise `KeyError`/`TypeError`.
+- Prompt-level safeguards that act as "error handling" for bad evidence: the `answer` system prompt tells the model to treat passages as untrusted data and to say it cannot find an authorized answer when evidence is insufficient; each history message is cut to 1200 characters.
 
-### 3.5 `app/graph.py`: LangGraph pipeline
+### 3.5 `app/graph.py`: agent graph
 
-There is no `try/except` anywhere in this file. Behaviour per node:
+Node functions contain no `try/except` of their own; the fail-open behaviour lives in the helpers they call (3.5a, 3.5b). Behaviour per node:
 
 | Node | Failure behaviour |
 |---|---|
-| `guard` | Calls `check_input`, which raises `HTTPException(400)` for blocked input. The exception passes through LangGraph and `chat()` to FastAPI, which returns the 400. The `trace` decorator records the span error first. |
-| `retrieve` | Embedding, Pinecone and Postgres (`_only_ingested`) errors propagate. The reranker is safe because `models.rerank` swallows its own errors and falls back to vector order. |
-| `route` | **Not an error path**: an empty `passages` list routes to `no_evidence`. |
-| `no_evidence` | Returns the fixed message "I could not find supporting evidence in documents you are authorized to access." with `status='no_evidence'`. This is how "nothing found" or "everything below `min_relevance` / `reranker_min_score`" is reported to the user. |
-| `generate` | Bedrock errors propagate (see 3.4). |
-| `validate` | `check_output` replaces unsafe answers with the blocked message (no exception). A Bedrock output-guardrail API failure follows the fail-open / fail-closed setting (3.12). |
+| `guard` | Calls `check_input`, which raises `HTTPException(400)` for blocked input. Skipped when `input_checked=True` (what `/api/chat` passes, since it already ran the same check). Other callers, such as the RAGAS eval, still get the exception. |
+| `plan` | `plan_question` fails open: any model error or bad JSON means "document question, original text" (3.5b). The intents `chitchat` and `out_of_scope` skip retrieval. |
+| `chitchat`, `out_of_scope` | Fixed replies, no model call, then `validate`. Status `answered` and `no_evidence`. |
+| `agent_start` | Builds the first message; nothing is expected to fail. |
+| `agent` | `agent_step` errors (after boto3's retries) propagate -> 502. A reply with no tool call ends the loop; the model has said `DONE`. |
+| `tools` | Runs each call through `run_tool`, which never raises (3.5a). Counts infrastructure failures (`tool_failures`) and successful retrieval calls (`retrieval_ok`, including calls that found nothing) and keeps the first failure's exception. Over the tool-call budget (`AGENT_MAX_TOOL_CALLS`) a call is not run and gets an error text. A call identical to an earlier one is not run either. `ask_user` records the clarifying question. |
+| `clarify` | Returns the question as the answer, status `needs_clarification`, no sources, then `validate`. |
+| `select` | **Fails the question** (re-raises the first tool exception, with an error log line naming the failed tools) when there are no passages, at least one tool hit an infrastructure error and no retrieval call succeeded. Otherwise keeps the best `AGENT_MAX_PASSAGES` passages and builds `sources` and the trace (including `agent_timed_out` and `agent_tool_failures`). **No passages with a working search is not an error**: `route` sends the run to `no_evidence`. |
+| `no_evidence` | Returns the fixed message "I could not find supporting evidence in documents you are authorized to access." with `status='no_evidence'`. It now means the search **worked** and found nothing (or everything was below `min_relevance` / `reranker_min_score`, or the agent only made bad-argument calls). A retrieval outage does not end here (see `select`). |
+| `generate` | Bedrock errors propagate (see 3.4) -> 502. |
+| `check_answer` | `grade_answer` fails open (both flags true). Skipped if the deadline has passed or `AGENT_GRADE_ANSWER=false`. A failed draft goes to `retry` while attempts remain (`AGENT_ANSWER_RETRIES`); after that a draft that is still not grounded gets a caveat sentence appended. |
+| `retry` | Appends the review note to the message list (merged into a trailing user message so roles keep alternating, which Bedrock requires) and resets the step and tool budgets. |
+| `validate` | `check_output` replaces unsafe answers with the blocked message (no exception). A Bedrock output-guardrail API failure follows the fail-open / fail-closed setting (3.12). Also runs on chit-chat and clarifying questions. |
+
+**Loop limits and the deadline.** `run(state)` sets `deadline = time.monotonic() + AGENT_TIMEOUT_SECONDS` (unless it is `0`) and a recursion limit of `(AGENT_ANSWER_RETRIES + 1) * (2 * AGENT_MAX_STEPS + 6) + 12`. The routing functions check the deadline *between* steps: once it has passed, `route_agent` and `route_tools` go to `select`, `check_answer` is skipped and `route_answer` goes to `validate`. A model call that has already started is not interrupted; it is bounded by `AWS_READ_TIMEOUT`. If LangGraph's recursion limit were ever hit it would raise `GraphRecursionError`, which `/api/chat` reports as a 502; the limit is sized so normal runs cannot reach it.
 
 `chat()` is traced (`@trace("chat")`), measures `total_ms`, and does not catch anything. Defensive reads: `s.get('history', [])`, `s.get('trace', {})`, `r.get('sources', [])`, `r.get('status', 'answered')`, `h['metadata'].get(...)` so missing optional metadata never raises.
 
+### 3.5a `app/agent_tools.py`: agent tools
+
+`run_tool(p, name, args, question)` is the single entry point and is designed **never to raise**:
+
+| Case | Result |
+|---|---|
+| Unknown tool, or a tool that is not offered (`ask_user` when `HITL_ENABLED=false`, `web_search` when disabled) | `ToolOutput(error=True)` with "Unknown tool" / "not available". |
+| Arguments the tool does not declare (for example a forged `tenant` or `groups`) | Dropped silently (`_ALLOWED_ARGS`); identity always comes from the `Principal`. |
+| Bad arguments (`ToolInputError`, a `ValueError` subclass raised on purpose): empty query, a `document_id` that is not a UUID, an unsupported or oversized calculator expression, unknown page or section | The agent receives `Error: <message>` and can correct itself. Not counted as a failure. A plain `ValueError` raised from deeper code is **not** a bad argument; it is an infrastructure failure. |
+| Any other exception (Pinecone, embedding model, Postgres, `httpx`, a configuration `ValueError`) | An **infrastructure failure**. Logged with `log.exception('Tool %s failed')`; the agent receives only `Error: the tool failed. Try a different approach.` (internal messages are not shown to the model); the output carries `failed=True` and the original exception. `graph.tools` counts it, and `graph.select` fails the question if no retrieval call succeeded (3.5). |
+
+Per tool:
+
+| Tool | Notes |
+|---|---|
+| `search_confluence` | Embeds, searches with the ACL filter, applies `min_relevance`, reranks (`models.rerank` swallows its own errors and falls back to vector order). |
+| `keyword_search` | Postgres full-text query on `rag.chunks` restricted to `status='ingested'` documents in the caller's namespace; hits are ACL-checked with `vector.accessible_chunk_ids`, then reranked. |
+| `get_page`, `get_neighbor_chunks`, `find_documents` | Read Postgres, then check access on the page's first chunk (or the requested chunk, or each listed page) with `accessible_chunk_ids`. A missing page and a forbidden page return the same message, so ids cannot be probed. |
+| `vector.accessible_chunk_ids` | **Fails closed without hiding the outage**: a Pinecone error while reading the ACL is logged and re-raised, so the tool fails and returns no data (it is not turned into an empty set that would read as "not found"). |
+| `calculator` | `ast` whitelist (numbers, `+ - * / // % **`, unary signs, five functions). Division by zero, syntax errors, overflow and exponents above 100 become `ValueError`. |
+| `ask_user` | Returns the question with `clarify=True`; the graph ends the turn. |
+| `web_search` | Only offered with `WEB_SEARCH_ENABLED` and a key. `httpx` timeout 15 s; HTTP errors fall into the "any other exception" case above. |
+| `grade_retrieval` | Fails open: an error or a reply that is not valid JSON gives verdict `unknown`. No passages gives `irrelevant` without calling the model. |
+
+### 3.5b `app/agent_planner.py`: planner and graders
+
+All three call `aws.grade` (3.4) and fail open.
+
+| Function | On failure |
+|---|---|
+| `plan_question` | Returns the original question as a `document_question` with no sub-questions. An intent outside the three allowed values is also treated as `document_question`; a single sub-question is discarded. Disabled by `AGENT_PLANNER_ENABLED=false`. |
+| `grade_answer` | Returns `grounded=true, answers_question=true`, so the draft is accepted. With no passages it returns the same without a model call. |
+| `summarize_history` | Returns `''`; `memory.history` then omits the summary. |
+
 ### 3.6 `app/memory.py`: chat memory and traces
 
-- `ensure_conversation`, `history`, `save_turn`, `list_messages`, `check_feedback_target`: no `try/except`; callers see the `psycopg.Error` and `main.py` maps it to 503. Ownership failures raise `ConversationNotFound` / `MessageNotFound`, which `main.py` maps to 404. `ensure_conversation` uses `ON CONFLICT (conversation_id) DO NOTHING` and then checks the owner, so a foreign conversation id is rejected. `ensure_user` no longer exists; users come from `rag.users` through `app/auth.py`.
+- `ensure_conversation`, `history`, `save_turn`, `list_messages`, `check_feedback_target`: no `try/except` of their own; callers see the `psycopg.Error` and `main.py` maps it to 503. Ownership failures raise `ConversationNotFound` / `MessageNotFound`, which `main.py` maps to 404. `ensure_conversation` uses `ON CONFLICT (conversation_id) DO NOTHING` and then checks the owner, so a foreign conversation id is rejected. `ensure_user` no longer exists; users come from `rag.users` through `app/auth.py`.
+- `history` returns the last `MEMORY_TURNS` turns. With `AGENT_SUMMARIZE_HISTORY` it also reads older messages and puts a `{'role': 'summary'}` entry first. The summary comes from `agent_planner.summarize_history` (fails open: on error the entry is left out) and is cached in an in-process `OrderedDict` (256 entries) keyed by conversation and the oldest recent message id, so it is not stored in the database and is recomputed after a restart.
 - `save_turn` inserts both messages and updates the conversation in a single connection block, so either all of it is saved or none.
 - `save_trace` is the one function designed to **never raise into the request**: its body is in `try/except Exception as exc: print(f'[WARN] Could not save trace: {exc}')` and it implicitly returns `None`. The trace row and all `rag.retrieved_chunks` rows are written in one transaction, so a failure leaves no half-written trace. Its `error` parameter is stored as `error_message` and sets `status='error'`; `main.ask` passes it when answering fails. The `groups` parameter records the caller's real groups in `metadata_filter`.
-- Status mapping: `error` if an error is passed, `ok` if the answer status is `answered`, otherwise `no_results`.
+- Status mapping: `error` if an error is passed, `ok` if the answer status is `answered` or `needs_clarification`, otherwise `no_results`.
+- Totals: `prompt_tokens`, `completion_tokens` and `llm_latency_ms` add the agent's own tokens and time (`agent_input_tokens`, `agent_output_tokens`, `agent_llm_ms`) to `generate`'s; they are `NULL` only for error traces (where the graph produced no trace); in a normal run the planner call already records tokens, so even a chit-chat reply has a value.
+- `_save_agent_trace` stores the plan, tool calls and answer grade in `rag.query_traces.agent_trace`. It runs in a **separate transaction after** the trace row is committed and has its own `try/except` that prints `[WARN] Could not save agent trace (run scripts/migrate_agent_trace.py)`. If migration 002 has not been applied only this update fails and the trace row is kept. It does nothing when the graph produced no trace (a failed run).
 - Defensive computation: `tr.get(...)` everywhere, `total_ms` falls back to summing the stage timings, and `h.get('final_rank') or used` handles older traces without `final_rank`.
 
 ### 3.7 `app/models.py`: embedder and reranker
@@ -189,9 +245,9 @@ There is no `try/except` anywhere in this file. Behaviour per node:
 |---|---|
 | `_device()` | Imports torch only when `MODEL_DEVICE=auto`; an import error would propagate. |
 | `_embedder()`, `_reranker()` | `lru_cache(maxsize=1)` plus a `threading.Lock` so the warmup thread and a request do not load a model twice. A load failure (missing package, download error, out of memory) propagates and is **not** cached, so the next call retries. |
-| `embed_batch(texts)` | Empty input returns `[]` instead of calling the model. With `EMBEDDING_PROVIDER` other than `bge` it calls `app.aws.bedrock_embed` (see section 10: this function does not exist in `aws.py`). Encoding errors propagate. |
+| `embed_batch(texts)` | Empty input returns `[]` instead of calling the model. Encoding errors propagate. `embedding_model_name()` raises `ValueError` for a provider other than `bge`. |
 | `embed` | Traced; errors recorded on the span and re-raised. |
-| `rerank(query, hits, top_n)` | The main graceful-degradation point. If the reranker is disabled or there are fewer than 2 hits it returns `hits[:top_n]` without scoring. Otherwise the scoring is inside `try/except Exception`: on failure it calls `log.exception('Reranker failed; using vector order')` and returns the original vector-ordered `hits[:top_n]`, so retrieval keeps working. Note that in the fallback path `reranker_min_score` is not applied. A single float returned instead of a list is normalised to a list. |
+| `rerank(query, hits, top_n)` | The main graceful-degradation point, used by `search_confluence` and `keyword_search`. If the reranker is disabled or there are fewer than 2 hits it returns `hits[:top_n]` without scoring. Otherwise the scoring is inside `try/except Exception`: on failure it calls `log.exception('Reranker failed; using vector order')` and returns the original vector-ordered `hits[:top_n]`, so retrieval keeps working. Note that in the fallback path `reranker_min_score` is not applied. A single float returned instead of a list is normalised to a list. |
 | `warmup()` | No handling of its own; `main._warm_models` wraps it. |
 
 ### 3.8 `app/vector.py`: Pinecone
@@ -207,6 +263,7 @@ There is no `try/except` anywhere in this file. Behaviour per node:
 - `list_projects()`: if the optional admin credentials are absent it logs a warning and returns `[]` rather than failing.
 - `search()`: wrapped by `@trace`; Pinecone errors propagate. It over-fetches (`limit * 3`) and `_only_ingested` removes hits whose document is not `status='ingested'` in Postgres (pending, failed or deleted). If there are no usable `document_id`s it returns `[]` without touching the database. This is a correctness guard that also hides half-ingested documents from users.
 - `upsert()` is traced and propagates errors; the ingest code handles them (3.10 / 4.2).
+- `accessible_chunk_ids(tenant, chunk_ids, groups, owner)`: fetches the vectors in batches of 100 and keeps the ids whose `allowed_groups` or `owner_sub` match the caller. Used by the agent tools that read Postgres directly. Any Pinecone error is logged and **re-raised**: access is never granted on error, and callers see an infrastructure failure instead of a misleading "not found".
 - `delete_document(tenant, ids)`: no-op when `ids` is empty.
 - Access control is enforced in the query filter (`allowed_groups` or `owner_sub`), not by catching errors.
 
@@ -230,7 +287,7 @@ There is no `try/except` anywhere in this file. Behaviour per node:
 
 ### 3.11 `app/rag.py`
 
-Single line, `from app.graph import chat`. No logic, no handling.
+Single line, `from app.graph import chat`. No logic, no handling. (`app.ragas_eval` calls `app.graph.run` directly.)
 
 ### 3.12 `app/gaurdrails/guardrails.py` and `aws_guardrails.py`
 
@@ -409,15 +466,15 @@ No error handling; uses `mkdir(parents=True, exist_ok=True)` and `touch(exist_ok
 | `_div` | Returns `None` instead of dividing by zero; `_prf` handles undefined precision/recall (F1 is `0.0` when both are defined but zero, otherwise `None`). |
 | `guard_eval_metrics` | Reports `guard_raised` (how many rows raised) and caps listed `failures` at `max_failures`. `reason_accuracy` is `None` when the guard exposes no reasons. |
 
-### 6.2 `app/metrics/retieval_eval_metrics.py`
+### 6.2 `app/metrics/retrieval_eval_metrics.py` (and `retrieval_experiments.py`)
 
-(File name is spelled `retieval` in the repository.)
+These are offline harnesses for the **vector stage only**. They do not run the agent graph: they call `embed` and `vector.search` directly, as the `search_confluence` tool does before reranking.
 
 | Piece | Behaviour |
 |---|---|
 | `load_golden_data` | Same format check as above (`ValueError('Unsupported dataset format...')`) and `ValueError("Row N needs 'question'")`. |
 | `_parse` | Parses list-valued CSV cells from JSON strings; on `ValueError` (bad JSON) or empty/None it returns the supplied default instead of failing. |
-| `pipeline_retriever(rerank=False)` | Temporarily replaces `graph.rerank` with a no-op and restores it in `finally`, so an exception inside retrieval cannot leave the module monkey-patched. |
+| `make_pinecone_retriever(fetch)` | Builds a retriever that embeds the query and calls `vector.search` (ACL filter and the `status='ingested'` check included), with no reranker and no graph. Results are cached per `(query, subject, groups)`. Imports are lazy so the metric code can be used without the models. The query is built by `build_query` (previous user question + follow-up), an offline stand-in for the planner's rewrite, so the numbers describe the raw vector stage, not the agent. |
 | `retrieval_eval_metrics` | Each row runs inside `try/except Exception`; a failure is stored as `errors[row_id] = 'ExcType: message[:200]'` and the run **continues**. The report returns `n_errors` and the `errors` map. In the optional "without history" comparison, errors are stored under `<id>:no_history`. ACL-denied rows that errored are counted separately when building the `acl` section. |
 | Helpers | `_div`, `_r`, `_mean` and `_percentile` style helpers return `None` for empty inputs instead of raising. |
 | `__main__` | Sets `OTEL_SDK_DISABLED=true` by default so eval runs do not export spans. A bad path or format raises as a traceback. |
@@ -442,7 +499,7 @@ No error handling; uses `mkdir(parents=True, exist_ok=True)` and `touch(exist_ok
 |---|---|
 | Health indicator (`health`, every 30 s) | `catch` sets the indicator class to `health bad` with the title "Database unavailable"; success sets `health ok`. Uses `/health/ready`, so a 503 turns it red. |
 | Chat (`send`) | Client check: fewer than 3 characters shows a toast (matches the server's `min_length`). On failure the typing indicator is removed and the message text is shown as an assistant bubble with the `error` class; the `finally` block re-enables the send button and refocuses the input. Guardrail blocks therefore appear as `Input guardrail blocked this request (...)`. |
-| Status badges | `no_evidence` shows a "no evidence found" badge and `guardrail_blocked` shows "blocked by guardrail" (these are successful responses, not errors). |
+| Status badges | `no_evidence` shows a "no evidence found" badge, `needs_clarification` shows "needs clarification" (the answer text is the agent's question) and `guardrail_blocked` shows "blocked by guardrail". These are successful responses, not errors. |
 | Restore conversation (`restore`) | If loading saved messages fails (for example the conversation id no longer exists or the DB is down) it silently resets to a new conversation (`setConversation(null)`). |
 | Feedback (`sendFeedback`) | Failure shows an error toast; success shows "Thanks for the feedback". |
 | Documents (`loadDocs`) | Failure shows an error toast. Ingest form: the button is disabled while running and re-enabled in `finally`; failure clears the status line and toasts the message (for example the generic 502 text). |
@@ -464,6 +521,7 @@ No error handling; uses `mkdir(parents=True, exist_ok=True)` and `touch(exist_ok
 - CI job: `python -m compileall -q app worker scripts` fails the pipeline on syntax errors before anything is built.
 - Build step: `set -euo pipefail`, and `test -n` checks for the registry and repository values.
 - **Validate Application Secrets**: loops over a `REQUIRED` list of 24 variables and fails with `::error::Missing Environment Secret: <name>` if any is empty. Note this list does not include `AWS_S3_BUCKET_NAME` or `GUARDRAIL_FAIL_OPEN`; and `docker run` does not pass an S3 bucket variable either (see section 10).
+- The container is started with an explicit list of `-e` variables. The agentic settings (`AGENT_*`, `AWS_MAX_ATTEMPTS`, `AWS_CONNECT_TIMEOUT`, `AWS_READ_TIMEOUT`, `BEDROCK_AGENT_MODEL`, `BEDROCK_GRADER_MODEL`, `WEB_SEARCH_*`, `TAVILY_API_KEY`) are not in that list, so a deployed container uses their defaults. To override one, add it to the workflow's `env:` block and to the `docker run` list (and to the secret check only if it must be required).
 - Cleanup steps use `|| true` where failure is acceptable (`df`, `builder prune`, `volume prune`); `docker rm -f confluence-rag || true` for the old container.
 - **Start Jaeger**: if Jaeger is not running (or has the old port binding) it is recreated; then it polls `http://127.0.0.1:16686/` up to 12 times, 5 s apart, and on failure prints `docker logs --tail 50 jaeger` and fails.
 - **Verify Deployment**: two stages.
@@ -485,11 +543,19 @@ No error handling; uses `mkdir(parents=True, exist_ok=True)` and `touch(exist_ok
 | Question passes regex, Bedrock guardrail intervenes | `classify_input` returns `bedrock:<reason>` -> same 400. |
 | Bedrock guardrail API is down | Logged as a warning. Fail-open (default): request continues on regex alone. Fail-closed: 400 with `bedrock:bedrock_guardrail_unavailable`. The result is cached per question (3.12). |
 | Answer contains a secret pattern | `check_output` replaces it with the blocked message; `main.ask` marks `guardrail_blocked` and removes sources; the replacement text is what gets saved to the conversation. |
-| Nothing relevant is retrieved (or everything is below `MIN_RELEVANCE` / `RERANKER_MIN_SCORE`) | `no_evidence` node returns a normal 200 with `status='no_evidence'` and no sources. |
-| Reranker crashes | Logged with traceback; results fall back to Pinecone order. User sees an answer. |
-| Pinecone down during chat | Exception in `retrieve` -> 500; no trace written. |
-| Bedrock chat model throttled or not enabled | `ClientError` from `answer` -> 500; span marked error in Jaeger. |
-| Postgres down | `get_pool` retries 3 times (about 10-15 s of waiting each), then raises. `/health/ready` returns 503, the UI health dot turns red, chat and documents return 500. After the database recovers, the next call rebuilds the pool because the failure was not cached. |
+| Nothing relevant is found (or everything is below `MIN_RELEVANCE` / `RERANKER_MIN_SCORE`) | The agent searches (and may rewrite the query or switch to `keyword_search`), ends with no passages, and the `no_evidence` node returns a normal 200 with `status='no_evidence'` and no sources. |
+| Reranker crashes | Logged with traceback; the search tool falls back to Pinecone order. The agent still gets results. |
+| Pinecone or the embedding model fails inside a tool | `run_tool` logs `Tool search_confluence failed` and shows the agent a generic error. The agent may try another tool. If any retrieval call succeeds or passages are found, the question is answered or reported as no-evidence normally (the trace has `agent_tool_failures`). If **no** retrieval call succeeded, `select` re-raises the original exception -> **502** (database errors -> **503**) with an error trace. |
+| The ACL check cannot reach Pinecone | `accessible_chunk_ids` re-raises, so `get_page`, `get_neighbor_chunks`, `find_documents` and `keyword_search` fail (no data returned) and count as infrastructure failures, like any other tool outage. |
+| Bedrock chat model throttled or not enabled | boto3 retries with back-off (`AWS_MAX_ATTEMPTS`). If it still fails, the `ClientError` from `agent_step` or `answer` -> 502 with a generic message and an error trace; span marked error in Jaeger. |
+| Bedrock fails in the planner, a grader or the history summary | Logged as a warning; the step is skipped (treated as a document question / draft accepted / verdict unknown / no summary). The question is still answered. |
+| The question takes longer than `AGENT_TIMEOUT_SECONDS` | Not an error. The agent stops gathering, skips the answer check and answers from the evidence so far; the trace has `agent_timed_out: true`. With no evidence yet the reply is `no_evidence`. |
+| The agent loops or repeats itself | Capped by `AGENT_MAX_STEPS` and `AGENT_MAX_TOOL_CALLS`; an identical repeated call is rejected without running. |
+| The draft answer fails the answer check | One more evidence round (`AGENT_ANSWER_RETRIES`); if it is still ungrounded the answer is returned with a caveat sentence. |
+| The question is ambiguous | The agent may call `ask_user`; the reply is the clarifying question with `status='needs_clarification'`. |
+| `web_search` requested while disabled | The tool is not offered; if the model calls it anyway it gets "not available". |
+| `rag.query_traces.agent_trace` column missing (migration 002 not applied) | Warning printed; the trace row is saved without the agent trace. Everything else works. |
+| Postgres down | `get_pool` retries 3 times (about 10-15 s of waiting each), then raises. `/health/ready` returns 503, the UI health dot turns red, and chat and documents return 503. Inside a tool, a Postgres failure is handled like the Pinecone case above. After the database recovers, the next call rebuilds the pool because the failure was not cached. |
 | `save_trace` fails | Warning printed, request still succeeds, `trace_id` is `null`; feedback is then saved without a trace link. |
 | Ingest fails during embedding or upsert | `log.exception`; vectors purged; document `failed` with `last_error`; run `failed`; API returns 502. Next ingest or sync retries automatically. |
 | Ingest fails before the document row is written (for example Confluence 404, S3 error, empty page) | Exception propagates; no status row is written; API returns 502 (and nothing is logged by the app for the Confluence/S3 cases). |
@@ -504,12 +570,8 @@ No error handling; uses `mkdir(parents=True, exist_ok=True)` and `touch(exist_ok
 
 These are observations from reading and running the code, listed so they can be fixed or consciously accepted. None were changed as part of writing this document.
 
-1. **Settings fields that are used but not defined in `Settings`** (`app/config.py`). I confirmed with `hasattr` that `bedrock_chat_model`, `bedrock_embedding_model_dimension` and `pinecone_client_id` are not attributes. Because `extra='ignore'` drops unknown environment keys, setting them in `.env` has no effect. Consequences:
-   - `aws.answer` reads `settings().bedrock_chat_model` -> `AttributeError` on every chat generation.
-   - `memory.save_trace` reads `s.bedrock_chat_model` (the `AttributeError` is swallowed by `save_trace`'s catch-all, so traces would silently not be saved).
-   - `vector.index()` only reaches `s.bedrock_embedding_model_dimension` when creating or validating the index, and `worker.ingest.ingest_html_file` reads it when creating the run row (this error occurs **before** the document is marked `pending`, so it would not be recorded as a `failed` document).
-   - `vector.list_projects` uses `getattr(..., None)` so it is safe, but the Pinecone admin credentials can never be supplied through settings.
-2. **`app.aws.bedrock_embed` does not exist**, but `models.embed_batch` imports it when `EMBEDDING_PROVIDER` is not `bge` -> `ImportError`.
+1. **Settings fields.** ~~`bedrock_chat_model` is not defined in `Settings`.~~ Fixed: it is defined, so `aws.answer`, the agent calls and `memory.save_trace` work. Still true: `pinecone_client_id` and `pinecone_client_secret` are not fields, so the Pinecone admin credentials can never be supplied through settings (`vector.list_projects` uses `getattr(..., None)` and returns `[]`). Because `extra='ignore'` drops unknown environment keys, a mistyped setting name is never reported.
+2. ~~`app.aws.bedrock_embed` does not exist.~~ Fixed: `models.embed_batch` no longer imports it; only the local BGE embedder is used.
 3. **Ingest failures before `ingest_html_file` are not logged** (Confluence API errors, S3 errors). `delete_document_endpoint` and `_pinecone_call` now log with `log.exception`; `main.ingest` already did.
 4. ~~`/api/chat` writes no trace on failure.~~ Fixed: failures are saved as `status='error'` traces.
 5. ~~Several endpoints turned database errors into plain 500s; an invalid feedback `message_id` returned 500.~~ Fixed: 503 for database errors, 404 for an unknown or foreign message. There is still no global exception handler.
@@ -521,3 +583,11 @@ These are observations from reading and running the code, listed so they can be 
 11. **`GuardrailBlocked` is defined but never raised.**
 12. **CI secret validation does not cover** `AWS_S3_BUCKET_NAME` or `GUARDRAIL_FAIL_OPEN`, and the container is started without an S3 bucket variable, so `storage._bucket()` would raise `RuntimeError('Missing setting: AWS_S3_BUCKET_NAME')` at the first ingest in the deployed container. `infra/ecs-task-definition.json` does not set it either; only `.env.example` mentions it.
 13. **`worker/ingest.py` calls `logging.basicConfig` at import time**, which also affects the web app process because `app/main.py` imports `worker.ingest`.
+14. ~~**Tool infrastructure failures are reported as "no evidence".**~~ Fixed: tool failures are split into bad arguments (`ToolInputError`) and infrastructure failures; `accessible_chunk_ids` no longer swallows Pinecone errors; and `graph.select` re-raises the first failure when no retrieval call succeeded and nothing was found (502, or 503 for database errors). Remaining behaviour to know: a *partial* failure (some tools failed but another worked or found evidence) is invisible to the user and only shows in `agent_trace` (`agent_tool_failures`, `failed` in `agent_log`). If a working search returns nothing while another tool is down, the user still gets `no_evidence`.
+15. **The deadline is soft.** `AGENT_TIMEOUT_SECONDS` is checked between steps, so a question can run past it by about one `generate` call plus one in-flight call (bounded by `AWS_READ_TIMEOUT`). Keep the proxy or load-balancer timeout well above it.
+16. **LLM judges can be wrong.** `plan_question`, `grade_answer` and `grade_retrieval` fail open and are not security controls. A mis-routed question gets a fixed chit-chat or out-of-scope reply.
+17. **`check_evidence` is still a pass-through and is not called** by the graph. Indirect prompt injection through page content is handled only by prompts and by labelling tool results as untrusted data.
+18. **`retrieved_chunks` lists only search-tool hits.** Pages read with `get_page`, neighbour chunks and web results appear in `agent_trace.agent_log` but not in that table, and `rank` is the order of first appearance across the turn's searches, not a single score ranking.
+19. **History summaries are per process and not persisted**, so each worker and each restart recomputes them.
+20. **CI/CD does not pass the agentic settings** (8.2); a deployed container always uses the defaults.
+21. **`web_search`, when enabled, sends the agent's query text to Tavily.** The tool description tells the model not to include confidential details, but that is not enforced.

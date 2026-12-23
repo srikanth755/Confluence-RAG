@@ -1,0 +1,1056 @@
+[
+  {
+    "id": "golden-002",
+    "category": "normal_single_chunk",
+    "difficulty": "easy",
+    "question": "What task was the Transformer originally designed for?",
+    "reference_answer": "Machine translation: translating text between languages.",
+    "expected_chunk_ids": "[\"1736941#0000\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "1736941#0000",
+      "1736941#0017",
+      "1736941#0046"
+    ],
+    "answer": "The Transformer was originally designed for the task of translating text between languages [1]. Specifically, the architecture was introduced in a paper titled \"Attention Is All You Need\" by Google researchers in June 2017, aiming to improve machine translation systems [1]. The original design included two components: an encoder that processes the source sentence and a decoder that generates the target sentence [2]. This foundational architecture has since been adapted for various AI applications beyond translation [1].",
+    "contexts": [
+      "In June 2017, a team of eight researchers at Google published a paper with a confident title: Attention Is All You Need. The paper proposed a new neural network design for translating text between languages. It was called the Transformer, and it was meant to be a better machine translation system. Nobody on the author list could have known that it would become the foundation of almost everything we now call modern artificial intelligence.\nToday, the transformer sits underneath ChatGPT, Claude, Gemini, Llama and nearly every other large language model. It powers the systems that transcribe speech, generate images from text, write software, fold proteins, and drive the newest wave of AI agents. The T in GPT stands for Transformer. BERT, which reshaped web search, is a transformer. So are the vision models that classify medical scans and the models that predict weather. A single architecture, introduced for one narrow task, has spread into nearly every corner of the field.",
+      "The original transformer had two halves. The encoder read the source sentence, say in German, and turned it into a rich set of representations. The decoder then produced the target sentence, say in English, one token at a time, using attention both over what it had already written and over the encoder’s output. This second type of attention, in which one sequence queries another, is called cross-attention.\nWithin a couple of years, researchers realised the two halves could be separated, and each half turned out to be a foundation in its own right. Today the transformer world divides into three families.",
+      "A fourth direction is action. Transformers are increasingly deployed as agents that plan a multi-step task, call tools, read the results, correct their mistakes and continue, whether that means writing and testing software, researching a question across many sources, or operating a computer interface. The reliability of these systems over long tasks is the central challenge, since small errors compound. Progress here depends on better training for sustained work, better memory over long horizons, and careful human oversight."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-006",
+    "category": "normal_single_chunk",
+    "difficulty": "medium",
+    "question": "What is the vanishing gradient, as described on the transformer page?",
+    "reference_answer": "The learning signal that tells the network how an early word affected a late mistake shrinks toward nothing as it travels backward through many steps, so simple RNNs struggled to connect ideas more than a few dozen words apart.",
+    "expected_chunk_ids": "[\"1736941#0004\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "1736941#0004",
+      "2260994#0015",
+      "2260994#0013"
+    ],
+    "answer": "The vanishing gradient problem in RNNs occurs because the learning signal that tells the network how an early word affected a late mistake shrinks toward nothing as it travels backward through many steps [1]. This makes it difficult for the network to connect ideas that are more than a few dozen words apart [1]. LSTMs were developed to address this issue by allowing the network to keep a short-term memory that lasts for a long time [2]. While exploding gradients can be managed with techniques like gradient clipping, vanishing gradients are harder to fix because they appear as the network stopping learning about the past [3].",
+    "contexts": [
+      "hidden state, and passes that summary forward to help interpret the next word. It is a bit like reading a book while keeping a running mental note that you revise after every word.\nThis worked surprisingly well for its time, but it had two deep problems. The first was memory. Because the entire history of the sentence had to be squeezed into a single fixed-size summary that was rewritten at every step, information from early words faded as the sequence grew. Training such networks also suffered from a technical issue known as the vanishing gradient: the learning signal that should tell the network how an early word affected a late mistake shrank toward nothing as it travelled backward through many steps. In practice, simple RNNs struggled to connect ideas more than a few dozen words apart.",
+      "In 1997, Sepp Hochreiter and Jürgen Schmidhuber published the paper that answered the vanishing gradient problem: Long Short-Term Memory. The name sounds paradoxical, but it describes the goal precisely. The network keeps a short-term memory, the hidden state, that is allowed to last for a long time.",
+      "The opposite failure is more dramatic. When gradients explode, a single training update can throw the weights into a wildly wrong region, and the loss shoots up or turns into an undefined value. Exploding gradients are easier to spot and, as it turned out, easier to treat. Razvan Pascanu and colleagues showed in 2013 that simply rescaling the gradient whenever its overall size exceeds a threshold, a technique called gradient clipping, tames the problem effectively. Vanishing gradients are quieter and much harder to fix, because a gradient that has shrunk to nothing looks, from the outside, like a network that has simply stopped learning about the past."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-011",
+    "category": "normal_single_chunk",
+    "difficulty": "easy",
+    "question": "How long is the path between any two words in self-attention?",
+    "reference_answer": "Length one: any two words are connected directly, so information does not need a long relay and the vanishing-memory problem largely disappears.",
+    "expected_chunk_ids": "[\"1736941#0009\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "1736941#0009",
+      "2260994#0047",
+      "1736941#0006"
+    ],
+    "answer": "In self-attention, the path between any two words has a length of one [1][2][3]. This direct connection allows for easier learning of long-range relationships because information does not need to pass through intermediate steps, avoiding distortion or loss that can occur in recurrent networks [2][3]. Every word can directly look at every other word, assigning weights based on relevance without regard to distance [3]. This design significantly reduces the vanishing memory problem associated with longer paths in traditional models [2].",
+    "contexts": [
+      "relevant to it. The word “bank” next to “river” ends up with a different representation than “bank” next to “deposit,” because their queries find different neighbours useful.\nTwo properties make this so powerful. First, the path between any two words has length one. Information does not have to survive a long relay, so the vanishing memory problem largely disappears. Second, every word can be processed at the same time. The queries, keys and values for the whole sentence are computed together, and the comparisons between all pairs of words are a single large block of arithmetic, precisely the kind of work that graphics processors perform best. What used to take many sequential steps now takes a handful of parallel ones.\nThere is one price to pay, and it will matter later in this blog. Because every word is compared with every other word, the amount of work grows with the square of the sequence length. Doubling the length of the text quadruples the attention cost. For the sentence lengths of 2017 this was a bargain. As we will see, it becomes a serious constraint when models are asked to read entire books or codebases.",
+      "In a recurrent network, information from step one must pass through every intermediate step to influence step one hundred, and can be distorted or lost at each stage. In self-attention, any two positions are connected directly. Shorter paths make long-range relationships easier to learn.",
+      "The transformer’s central move is almost embarrassingly simple to state. Instead of passing information along a chain, let every element of the sequence look directly at every other element and decide how much each one matters. This operation is called self-attention, and it is the beating heart of the architecture.\nConsider again the sentence about the trophy and the suitcase. When the model is building a representation for the word “it,” self-attention lets that word scan the whole sentence and assign a weight to each of the other words. A high weight on “trophy” and a low weight on “suitcase” means that the representation of “it” will be enriched mostly with information from “trophy.” The word has, in effect, looked around the room and found its referent. No chain of intermediate steps is needed, and distance does not matter: a word ten positions away is exactly as reachable as the word next door."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-013",
+    "category": "normal_single_chunk",
+    "difficulty": "easy",
+    "question": "What is multi-head attention?",
+    "reference_answer": "The transformer runs several attention operations side by side, called heads, each with its own learned queries, keys and values, to capture different relationships (e.g. verbs to subjects, pronoun reference); the outputs are joined and mixed.",
+    "expected_chunk_ids": "[\"1736941#0013\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "1736941#0013",
+      "1736941#0016",
+      "1736941#0036"
+    ],
+    "answer": "Multi-head attention in transformers allows the model to process various types of relationships in language simultaneously [1]. Each \"head\" performs its own attention operation, focusing on different aspects such as grammar, references, or topics [1]. The outputs from all heads are then combined, enabling the model to capture a comprehensive context [1]. This mechanism enhances the model's ability to understand complex linguistic structures by diversifying the attention mechanisms [1].",
+    "contexts": [
+      "One round of attention lets each word gather a single blend of context. But language has many kinds of relationships at once: grammar, reference, topic, nearby phrasing, long-range logic. The transformer therefore runs several attention operations side by side, called heads, each with its own learned way of forming queries, keys and values. One head might learn to link verbs to their subjects, another to track which noun a pronoun refers to, another to attend to the previous word. The outputs of all the heads are joined together and mixed. Researchers who inspect trained models do find heads with surprisingly clear, specialised jobs, though many are subtle and hard to interpret.",
+      "One block of attention plus feed-forward processing is a single transformer layer. The real power comes from stacking many of them. The original model used six; modern large language models use dozens, and the largest use well over a hundred. Early layers tend to capture simple features such as word forms and local grammar, while later layers build up abstract notions such as intent, sentiment, and factual relationships. At the top, the final representation of each token is turned into a prediction, typically a probability for every token in the vocabulary being the next one.\nThe elegance of the design is that these pieces repeat. Scaling a transformer up usually means making the vectors wider, adding more layers, and adding more heads, while the basic recipe stays the same.",
+      "As noted earlier, comparing every token with every other token means that computation and memory grow with the square of the sequence length. Early models handled a few thousand tokens. Reading a long report, a legal contract or a whole code repository requires hundreds of thousands, and at that scale the naive approach becomes brutally expensive. Much of the progress of recent years has been a campaign against this cost. FlashAttention, a technique that reorganises the calculation to make better use of fast on-chip memory, delivered large speedups without changing the results at all. Other approaches limit each token to a local window, share keys and values across heads, or compress distant context. The result is that context windows have grown from a few thousand tokens to hundreds of thousands and, in some systems, over a million."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-014",
+    "category": "normal_single_chunk",
+    "difficulty": "easy",
+    "question": "What does the feed-forward layer do in a transformer?",
+    "reference_answer": "After attention, each token is passed independently through a small neural network. It holds a large share of the parameters and may act as a memory store for facts and patterns.",
+    "expected_chunk_ids": "[\"1736941#0014\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "1736941#0014",
+      "1736941#0016",
+      "1736941#0043"
+    ],
+    "answer": "The feed-forward layer in a transformer processes each token independently after the attention mechanism, transforming the token further by passing it through a small neural network [1]. It holds a large share of the model’s parameters and is thought to act as a memory store for facts and patterns learned during training [1]. This layer operates privately on each token, allowing it to \"think\" about the information it has just received [1]. The feed-forward layer, combined with the attention mechanism, forms a single transformer layer, and multiple such layers are stacked to build the full model [2].",
+    "contexts": [
+      "After attention gathers information from other tokens, each token is passed independently through a small neural network called the feed-forward layer, which transforms it further. If attention is the part of the model where tokens talk to each other, the feed-forward layer is where each token thinks privately about what it just heard. This layer holds a large share of the model’s parameters, and a growing body of research suggests it acts as a kind of memory store, where facts and patterns learned during training are kept.",
+      "One block of attention plus feed-forward processing is a single transformer layer. The real power comes from stacking many of them. The original model used six; modern large language models use dozens, and the largest use well over a hundred. Early layers tend to capture simple features such as word forms and local grammar, while later layers build up abstract notions such as intent, sentiment, and factual relationships. At the top, the final representation of each token is turned into a prediction, typically a probability for every token in the vocabulary being the next one.\nThe elegance of the design is that these pieces repeat. Scaling a transformer up usually means making the vectors wider, adding more layers, and adding more heads, while the basic recipe stays the same.",
+      "One direction is doing more with less. Mixture-of-experts models split the feed-forward layers into many specialist sub-networks and route each token to only a few of them. The model may contain hundreds of billions of parameters in total while using only a fraction for any given token, which gives the knowledge capacity of a very large model at the running cost of a much smaller one. Distillation, where a small model is trained to imitate a large one, lets capable systems run on laptops and phones. Better data curation also helps: a smaller model trained on carefully chosen data can rival a larger one trained carelessly."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-022",
+    "category": "normal_single_chunk",
+    "difficulty": "easy",
+    "question": "What did the Chinchilla paper show?",
+    "reference_answer": "That many large models were undertrained: for a fixed computing budget it is better to use a smaller model trained on much more data.",
+    "expected_chunk_ids": "[\"1736941#0023\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "1736941#0023",
+      "2260994#0029",
+      "1736941#0000"
+    ],
+    "answer": "The Chinchilla paper showed that many large models were undertrained [1]. It indicated that for a fixed computing budget, it was more effective to use a smaller model that is trained on significantly more data [1]. This insight led practitioners to adjust their approaches, resulting in recent models processing many more tokens per parameter compared to earlier models [1].",
+    "contexts": [
+      "In 2020, researchers at OpenAI published a striking finding. When they measured how a transformer language model’s error fell as they increased the number of parameters, the amount of training data, and the computing budget, the improvement followed smooth, predictable curves, a relationship now called a scaling law. Make the model ten times bigger and train it on more data, and the loss drops by a predictable amount. The curves held across many orders of magnitude with no sign of flattening, which gave organisations the confidence to invest in ever larger runs.\nA follow-up study from DeepMind in 2022, often called the Chinchilla paper, refined the picture. It showed that many large models of the day were undertrained: for a fixed computing budget, it was better to use a smaller model trained on much more data. Practitioners adjusted, and recent models typically see far more tokens per parameter than their predecessors did.",
+      "that position. The weights are computed by the network itself and are learned from translation examples. Minh-Thang Luong and colleagues soon simplified and extended the approach.\nAttention immediately improved translation, especially on long sentences, and it made the model’s behaviour partly visible: plotting the weights showed neat alignments between words in the two languages. This is the direct ancestor of the mechanism that powers transformers. The 2017 transformer paper’s contribution was to ask what would happen if attention were used on its own, and the recurrence removed entirely.",
+      "In June 2017, a team of eight researchers at Google published a paper with a confident title: Attention Is All You Need. The paper proposed a new neural network design for translating text between languages. It was called the Transformer, and it was meant to be a better machine translation system. Nobody on the author list could have known that it would become the foundation of almost everything we now call modern artificial intelligence.\nToday, the transformer sits underneath ChatGPT, Claude, Gemini, Llama and nearly every other large language model. It powers the systems that transcribe speech, generate images from text, write software, fold proteins, and drive the newest wave of AI agents. The T in GPT stands for Transformer. BERT, which reshaped web search, is a transformer. So are the vision models that classify medical scans and the models that predict weather. A single architecture, introduced for one narrow task, has spread into nearly every corner of the field."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-024",
+    "category": "normal_single_chunk",
+    "difficulty": "easy",
+    "question": "What is the Vision Transformer?",
+    "reference_answer": "A 2020 Google model that cuts an image into a grid of small square patches (e.g. 16 pixels), flattens each into a vector and treats the patches as tokens in a sequence, matching and then surpassing convolutional networks.",
+    "expected_chunk_ids": "[\"1736941#0030\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "1736941#0030",
+      "1736941#0000",
+      "1736941#0031"
+    ],
+    "answer": "The Vision Transformer is an approach that cuts an image into a grid of small square patches, flattens each patch into a vector, and treats the patches as tokens in a sequence, similar to words [1]. This method was proposed by researchers at Google in 2020 and has matched and surpassed convolutional networks on image classification tasks [1]. It utilizes the attention mechanism, allowing patches in different corners of an image to relate directly to each other, which is beneficial for tasks requiring global context [1]. Variants of the Vision Transformer now handle detection, segmentation, and video processing [1].",
+    "contexts": [
+      "For years, computer vision belonged to convolutional neural networks, which scan an image with small sliding filters. In 2020, researchers at Google proposed the Vision Transformer. It cuts an image into a grid of small square patches, say sixteen pixels on a side, flattens each patch into a vector, and treats the patches as tokens in a sequence, exactly as if they were words. Given enough training data, this approach matched and then surpassed convolutional networks on image classification, and variants now handle detection, segmentation and video. The attention mechanism lets a patch in one corner of an image relate directly to a patch in another, which suits tasks that need global context.",
+      "In June 2017, a team of eight researchers at Google published a paper with a confident title: Attention Is All You Need. The paper proposed a new neural network design for translating text between languages. It was called the Transformer, and it was meant to be a better machine translation system. Nobody on the author list could have known that it would become the foundation of almost everything we now call modern artificial intelligence.\nToday, the transformer sits underneath ChatGPT, Claude, Gemini, Llama and nearly every other large language model. It powers the systems that transcribe speech, generate images from text, write software, fold proteins, and drive the newest wave of AI agents. The T in GPT stands for Transformer. BERT, which reshaped web search, is a transformer. So are the vision models that classify medical scans and the models that predict weather. A single architecture, introduced for one narrow task, has spread into nearly every corner of the field.",
+      "Image generation systems such as Stable Diffusion and DALL-E rely on transformers in several ways. A text encoder, itself a transformer, turns a prompt into a rich description. In many recent systems, the denoising network that gradually sculpts an image out of random noise is also a transformer, often called a diffusion transformer. Video generation models extend the same idea by treating short clips as sequences of space-time patches, which lets them learn how objects move and persist from frame to frame."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-026",
+    "category": "normal_single_chunk",
+    "difficulty": "easy",
+    "question": "What is FlashAttention?",
+    "reference_answer": "A technique that reorganises the attention calculation to make better use of fast on-chip memory, giving large speedups without changing the results.",
+    "expected_chunk_ids": "[\"1736941#0036\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "1736941#0036",
+      "1736941#0006",
+      "2260994#0046"
+    ],
+    "answer": "FlashAttention is a technique used to optimize the self-attention mechanism in transformer models [1]. It reorganizes the calculation to make better use of fast on-chip memory, providing significant speedups without altering the results [1]. This optimization helps address the quadratic cost problem of traditional attention mechanisms, where computation and memory requirements grow with the square of the sequence length [1]. By improving efficiency, FlashAttention enables handling longer sequences more effectively [1].",
+    "contexts": [
+      "As noted earlier, comparing every token with every other token means that computation and memory grow with the square of the sequence length. Early models handled a few thousand tokens. Reading a long report, a legal contract or a whole code repository requires hundreds of thousands, and at that scale the naive approach becomes brutally expensive. Much of the progress of recent years has been a campaign against this cost. FlashAttention, a technique that reorganises the calculation to make better use of fast on-chip memory, delivered large speedups without changing the results at all. Other approaches limit each token to a local window, share keys and values across heads, or compress distant context. The result is that context windows have grown from a few thousand tokens to hundreds of thousands and, in some systems, over a million.",
+      "The transformer’s central move is almost embarrassingly simple to state. Instead of passing information along a chain, let every element of the sequence look directly at every other element and decide how much each one matters. This operation is called self-attention, and it is the beating heart of the architecture.\nConsider again the sentence about the trophy and the suitcase. When the model is building a representation for the word “it,” self-attention lets that word scan the whole sentence and assign a weight to each of the other words. A high weight on “trophy” and a low weight on “suitcase” means that the representation of “it” will be enriched mostly with information from “trophy.” The word has, in effect, looked around the room and found its referent. No chain of intermediate steps is needed, and distance does not matter: a word ten positions away is exactly as reachable as the word next door.",
+      "Gating extended the memory of recurrent networks, but it did not remove the underlying constraint that the past must be compressed into a fixed-size state. In practice, even LSTMs struggled to make reliable use of context beyond a few hundred tokens. Tasks that require pinpoint recall of a specific earlier detail, such as quoting a name from several pages ago, are awkward for a system that has summarised rather than stored. Attention, by contrast, keeps every earlier token available and looks up exactly the ones it needs. The 2014 attention mechanism had already proved this was valuable; the transformer made it the centrepiece."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-052",
+    "category": "normal_single_chunk",
+    "difficulty": "easy",
+    "question": "What is ELMo?",
+    "reference_answer": "A 2018 model that used bidirectional LSTMs to build context-dependent word representations and improved nearly every language benchmark it was tried on.",
+    "expected_chunk_ids": "[\"2260994#0034\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "2260994#0034",
+      "2260994#0004",
+      "2261003#0001"
+    ],
+    "answer": "ELMo stands for \"Embeddings from Language Models\" and it uses bidirectional LSTMs (Long Short-Term Memory networks) to build context-dependent word representations [1]. It was introduced in 2018 and improved nearly every language benchmark it was tested on, marking a significant step from static word vectors to pretrained language models [1]. ELMo's approach allows each word to have different representations depending on its context in a sentence, enhancing the performance of various natural language processing tasks [1]. This innovation demonstrated the effectiveness of using deep contextualized word representations in language understanding [1].",
+    "contexts": [
+      "Recurrent language models predicted the next word or character in a text. Andrej Karpathy’s widely read 2015 essay on the unreasonable effectiveness of recurrent networks showed character-level LSTMs generating plausible Shakespeare, Wikipedia markup, and even source code, one character at a time, learning to open and close brackets across long distances. These demonstrations, at tiny scale by today’s standards, foreshadowed the generative boom. Models such as ELMo in 2018 used bidirectional LSTMs to build context-dependent word representations, and improved nearly every language benchmark on which they were tried, a landmark on the road from word vectors to pretrained language models.",
+      "one. The new hidden state is then both the memory handed to the next step and, if needed, the basis for an output at the current step.\nTwo features of this design deserve emphasis.\nFirst, the weights are shared across time. The network does not have separate machinery for word one, word two and word three. It has one small set of weights that it applies again and again. This is the same economy that makes a convolutional network efficient on images: learn a pattern once, apply it everywhere. It also means the network can run on a sequence of any length, from a three-word query to a three-thousand-word article.\nSecond, the hidden state is a compressed history. Whatever the network wants to remember about the past must fit into that one fixed-size vector. The network learns, through training, what is worth keeping and what can be dropped. This is both the idea’s elegance and the source of its later troubles.\nThe lineage of the idea is old. Early recurrent architectures appeared in the 1980s, including the networks of John Hopfield and the simple recurrent networks proposed by Jeffrey Elman in 1990, often called Elman networks. Elman’s experiments showed that a network trained simply to predict the next word in a stream could discover structure such as word categories without being told about them, an early hint of what language models would later do at scale.",
+      "find the setting of the parameters that makes the loss as low as possible. For a modern language model, that means searching a space with billions or trillions of dimensions.\nNo one can inspect such a space directly. What we can do is stand at the current parameter values, measure which direction is downhill, and take a step. This is the basic idea behind the entire family of methods in this blog. Every optimizer used in deep learning, from the humble gradient descent of the 1800s to the sophisticated algorithms training today’s frontier models, is a variation on one theme: use local information about the slope to decide where to step next.\nThe variations matter enormously. The same network on the same data can train in a day with one optimizer, take a month with another, or fail to train at all. Choices such as how large each step should be, whether to remember previous steps, and whether to treat every parameter alike can change the final quality of a model. In large language models, the choice and tuning of the optimizer is one of the most closely guarded and most carefully studied parts of the recipe."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-057",
+    "category": "normal_single_chunk",
+    "difficulty": "easy",
+    "question": "What are the strengths of RNNs during generation?",
+    "reference_answer": "Constant cost per token and constant memory during generation, and natural handling of streaming data with no limit on length.",
+    "expected_chunk_ids": "[\"2260994#0049\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "2260994#0049",
+      "2260994#0050",
+      "2260994#0002"
+    ],
+    "answer": "RNNs have several strengths during generation. They maintain a constant cost per token, meaning producing each subsequent word costs the same [1]. Their memory usage during generation is also constant, unlike transformers which require growing cache [1]. RNNs naturally process streaming data one item at a time with no length limit, making them suitable for certain applications [1][2]. These advantages have become more relevant recently as transformers face challenges with very long sequences [2][3].",
+    "contexts": [
+      "It would be wrong to say that recurrent networks were simply worse. They have real strengths. Their cost per token during generation is constant: producing the thousandth word costs the same as producing the tenth, because only a small state must be updated, with no growing cache of past keys and values. Their memory use during generation is also constant. They process streaming data naturally, one item at a time, with no limit on length. These virtues were outweighed in the era of ever-larger training sets, but they never went away, and as the next section shows, they have become newly relevant.",
+      "The most interesting chapter of the RNN story is the one still being written. The transformer’s own weaknesses, chiefly the cost of attention over very long sequences and the ever-growing cache needed during generation, have driven researchers back toward recurrence, this time with lessons learned.",
+      "sentence. A family of increasingly sophisticated designs grew from the basic idea, most famously the long short-term memory network, or LSTM, and the gated recurrent unit, or GRU.\nThen, in 2017, the transformer arrived and displaced recurrent networks from the centre of the field. Yet the story of the RNN family is far from a museum piece. Its ideas shaped everything that followed, its engineering lessons are still taught, and in recent years a new generation of recurrent-style models has returned to challenge the transformer. This blog traces that whole arc in plain language: how an RNN works, why it struggles, how gating rescued it, what it achieved, why it was overtaken, and why it is making a comeback."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-059",
+    "category": "normal_single_chunk",
+    "difficulty": "medium",
+    "question": "How can a recurrent model be trained in parallel?",
+    "reference_answer": "If the update from one state to the next is made linear, the whole sequence can be computed with a parallel scan, so training is parallel like a transformer while generation runs as a small constant-size recurrence.",
+    "expected_chunk_ids": "[\"2260994#0051\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "2260994#0051",
+      "2260994#0045",
+      "1736941#0022"
+    ],
+    "answer": "A recurrent model can be trained in parallel by making the update from one state to the next linear, which allows the whole sequence to be computed with a parallel scan algorithm [1]. This technique combines steps in a tree-like fashion rather than one after another, enabling the model to be trained like a transformer [1]. The parallel scan algorithm exploits modern accelerators' parallelism, which is not possible with traditional RNNs due to their sequential nature [2]. This approach allows the model to benefit from the transformer's training speed while maintaining the RNN's efficiency during inference [1].",
+    "contexts": [
+      "The old RNN was slow to train because each step passed through a nonlinear squashing function that depended on the previous state, which forced strict ordering. If the update from one state to the next is instead made linear, the whole sequence can be computed with a parallel scan algorithm, a technique that combines steps in a tree-like fashion rather than one after another. A model of this kind can be trained in parallel like a transformer, yet run as a simple recurrence at generation time, with a small constant-size state. Training gets the transformer’s speed, and inference gets the RNN’s thrift.",
+      "The fundamental limitation is the one built into the definition. Each hidden state depends on the previous one, so a sequence of a thousand tokens requires a thousand strictly ordered steps. Modern accelerators offer enormous parallelism, and a recurrent network cannot use it across the time dimension. Training time per example grows linearly with length, with no way to spread one sequence across many chips. As datasets grew from millions to billions to trillions of tokens, this became decisive: a transformer could process every position of a sequence simultaneously and soak up the same hardware far more efficiently.",
+      "next word is simply whatever the author wrote. That is what lets training data grow to the scale of a large fraction of the public web, plus books, scientific papers, and code.\nHere the transformer’s parallel design pays off. Because all positions in a sequence are processed at the same time, training can be spread across thousands of accelerator chips working in concert. Engineers split the work in several ways: by dividing the data among chips, by dividing each layer’s calculations among chips, and by dividing the stack of layers into stages. Training a frontier model today is a feat of industrial engineering, taking weeks or months on enormous clusters and consuming vast amounts of electricity. None of that would be feasible with architectures that must grind through tokens one after another."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-062",
+    "category": "normal_single_chunk",
+    "difficulty": "easy",
+    "question": "What is the learning rate?",
+    "reference_answer": "The small multiple of its gradient that is subtracted from each parameter at every step. It controls step length and is the single most important setting in deep learning: too small and training crawls, too large and the optimizer overshoots the valley.",
+    "expected_chunk_ids": "[\"2261003#0005\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "2261003#0005",
+      "2261003#0023",
+      "2261003#0010"
+    ],
+    "answer": "The learning rate is a crucial hyperparameter in neural network training that determines the size of the steps taken during optimization [1]. It controls how much each parameter is adjusted in response to the estimated error [1]. If set too low, training progresses very slowly; if set too high, the model may overshoot optimal solutions and fail to converge [1]. Different optimizers and model sizes may require different learning rate settings, often needing tuning for best performance [2][3].",
+    "contexts": [
+      "The simplest rule, gradient descent, goes back to Augustin-Louis Cauchy in 1847. Compute the gradient of the loss over the full training set. Subtract from each parameter a small multiple of its gradient. Repeat. The small multiple is called the learning rate, and it is the single most important setting in all of deep learning.\nThe learning rate controls the length of each step. Too small, and training crawls: thousands of steps produce almost no progress. Too large, and the optimizer overshoots the valley, bouncing from wall to wall or even flying off to regions where the loss explodes. The right value lies in a narrow window, and finding that window is a constant concern for practitioners.",
+      "Adam’s defaults are widely used. The momentum decay is 0.9, the squared-gradient decay is 0.999, and a small constant of about one in a hundred million is added to the denominator to avoid division by zero. The learning rate, commonly set around one in a thousand for small models and much lower, such as one in ten thousand or less, for large ones, is the one value that normally needs tuning. That Adam works acceptably with defaults for such a wide range of problems is much of its appeal.",
+      "Even with stochastic gradients, picking the learning rate remains the central tuning task. A practical trick popularised by Leslie Smith in 2015 is the learning rate range test: start with a tiny rate, increase it steadily during a short run, and note where the loss begins to fall quickly and where it blows up. The good range lies between those points. Many practitioners keep a rule of thumb that the learning rate should be as high as training will tolerate, since a larger rate trains faster and also acts as a regulariser."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-070",
+    "category": "normal_single_chunk",
+    "difficulty": "easy",
+    "question": "What is Adam and who introduced it?",
+    "reference_answer": "Adam (adaptive moment estimation) was introduced by Diederik Kingma and Jimmy Ba in December 2014. It combines momentum and per-parameter scaling and is the default optimizer for nearly all transformer language models.",
+    "expected_chunk_ids": "[\"2261003#0020\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "2261003#0020",
+      "2261003#0029",
+      "2261003#0028"
+    ],
+    "answer": "Adam, short for adaptive moment estimation, is an optimizer algorithm used in training neural networks [1]. It combines ideas of momentum and per-parameter scaling into one algorithm [1]. Adam was introduced in December 2014 by Diederik Kingma and Jimmy Ba [1]. Since its introduction, it has become one of the most cited papers in machine learning and the default optimizer for many transformer language models [1].",
+    "contexts": [
+      "In December 2014, Diederik Kingma and Jimmy Ba posted a paper introducing Adam, short for adaptive moment estimation. It combined the two big ideas of the preceding decades, momentum and per-parameter scaling, into one tidy algorithm. It has since become one of the most cited papers in all of machine learning, and the default optimizer for a large fraction of the field, including nearly all transformer language models.",
+      "the need for a warmup period. AdaBelief adjusts the denominator to reflect how far the gradient deviates from its expected value. Nadam folds Nesterov’s look-ahead into Adam.\nOther members target large-scale use. LAMB, introduced by Yang You and colleagues in 2019, normalises updates layer by layer so that enormous batch sizes can be used, and cut the time to train BERT to under an hour and a half on a large cluster. LARS applies a similar layer-wise idea to SGD for image models. Adafactor, from Noam Shazeer and Mitchell Stern in 2018, shrinks memory by storing only a compressed, factored approximation of the second moment, rather than one value per parameter; it was used for training very large language models, including the T5 family. Lion, discovered by a Google team in 2023 through an automated program search, keeps just a momentum term and uses only the sign of the update, cutting memory and sometimes matching or beating AdamW.",
+      "The success of Adam inspired many variants, each fixing a perceived weakness.\nAMSGrad keeps the maximum of past second-moment estimates to guarantee convergence in the theoretical counterexamples. RAdam, from Liyuan Liu and colleagues in 2019, rectifies the variance of the adaptive rate in the early steps of training, reducing the need for a warmup period. AdaBelief adjusts the denominator to reflect how far the gradient deviates from its expected value. Nadam folds Nesterov’s look-ahead into Adam."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-071",
+    "category": "normal_single_chunk",
+    "difficulty": "medium",
+    "question": "What two running averages does Adam maintain?",
+    "reference_answer": "An exponentially decaying average of the gradient (the first moment, momentum) and an exponentially decaying average of the squared gradient (the second moment); each parameter moves along its averaged gradient divided by the square root of its averaged squared gradient.",
+    "expected_chunk_ids": "[\"2261003#0021\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "2261003#0021",
+      "2261003#0025",
+      "2261003#0022"
+    ],
+    "answer": "Adam maintains two running averages for every parameter [1]. The first is an exponentially decaying average of the gradient, which acts as momentum and is referred to as the first moment or the mean [1]. The second is an exponentially decaying average of the squared gradient, known as the second moment, which is similar to what RMSProp tracks [1]. These averages help Adam to update each parameter by moving it in the direction of the averaged gradient, adjusted by the square root of the averaged squared gradient [1].",
+    "contexts": [
+      "Adam maintains two running averages for every parameter. The first is an exponentially decaying average of the gradient itself, which is momentum in a slightly different guise. In statistical language it is the first moment, the mean. The second is an exponentially decaying average of the squared gradient, the same quantity RMSProp tracks, called the second moment. The update then moves each parameter in the direction of its averaged gradient, divided by the square root of its averaged squared gradient.\nRead the result intuitively. The numerator, the smoothed gradient, supplies a direction that is steady and resistant to noise. The denominator, the typical gradient size, rescales the step so that every parameter moves at a comparable pace. If a parameter’s gradient is consistently in one direction, the ratio is close to one, and the parameter takes a full step. If the gradient is noisy and flips sign, the average is small compared with the typical size, so the ratio is small and the parameter takes a cautious step. Adam thus naturally slows down when its information is unreliable.",
+      "Adam is not free. It stores two extra numbers per parameter, the two moving averages, so the optimizer state uses twice as much memory as the model weights themselves. Training a model with billions of parameters therefore needs memory for weights, gradients and both moments, a significant fraction of the total budget. Researchers have also raised theoretical concerns: in 2018, Sashank Reddi and colleagues showed that Adam can fail to converge on certain constructed problems and proposed a repair called AMSGrad. In practice, those failures are rarely seen, but they sparked a wave of refinements.",
+      "Both running averages start at zero, which biases them toward zero in the first few steps. Adam fixes this with a simple correction that scales the averages up early on and fades to nothing as training proceeds. Without it, the first updates would be misleadingly tiny or oddly scaled."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-072",
+    "category": "normal_single_chunk",
+    "difficulty": "medium",
+    "question": "What are the default hyperparameters of Adam?",
+    "reference_answer": "Momentum decay 0.9, squared-gradient decay 0.999, and a small constant of about one in a hundred million added to the denominator; the learning rate is the one value that normally needs tuning.",
+    "expected_chunk_ids": "[\"2261003#0023\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "2261003#0023",
+      "2261003#0024",
+      "2261003#0020"
+    ],
+    "answer": "The default hyperparameters for Adam include a momentum decay of 0.9, a squared-gradient decay of 0.999, and a small constant of about one in a hundred million added to the denominator to prevent division by zero [1]. The learning rate, which typically ranges from one in a thousand for smaller models to one in ten thousand or lower for larger models, usually requires tuning [1]. These defaults contribute to Adam's robustness and widespread use across various problems [1][2]. Adam's design allows it to handle different gradient scales and rough loss landscapes, making it particularly effective for training transformers [2]. Since its introduction in December 2014, Adam has become the default optimizer for many machine learning applications, especially for transformer language models [3].",
+    "contexts": [
+      "Adam’s defaults are widely used. The momentum decay is 0.9, the squared-gradient decay is 0.999, and a small constant of about one in a hundred million is added to the denominator to avoid division by zero. The learning rate, commonly set around one in a thousand for small models and much lower, such as one in ten thousand or less, for large ones, is the one value that normally needs tuning. That Adam works acceptably with defaults for such a wide range of problems is much of its appeal.",
+      "Several properties made Adam the default. It is robust to the scale of gradients, so it requires far less careful initialisation and learning rate searching than SGD. It copes well with sparse and noisy gradients. It trains transformers, whose loss landscapes are rough and whose layers have very different gradient scales, far more reliably than plain SGD does. Papers on attention-based models almost universally report using Adam or its close cousin.",
+      "In December 2014, Diederik Kingma and Jimmy Ba posted a paper introducing Adam, short for adaptive moment estimation. It combined the two big ideas of the preceding decades, momentum and per-parameter scaling, into one tidy algorithm. It has since become one of the most cited papers in all of machine learning, and the default optimizer for a large fraction of the field, including nearly all transformer language models."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-080",
+    "category": "normal_single_chunk",
+    "difficulty": "medium",
+    "question": "What is the Muon optimizer?",
+    "reference_answer": "An optimizer developed by Keller Jordan and collaborators in 2024 that replaces the momentum update of a weight matrix with the nearest orthogonal matrix, equalising the update across directions; typically used for hidden weight matrices alongside AdamW.",
+    "expected_chunk_ids": "[\"2261003#0040\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "2261003#0051",
+      "2261003#0040",
+      "2261003#0012"
+    ],
+    "answer": "The Muon optimizer is a recent development designed to treat the weight matrices of a neural network as matrices rather than flat lists of numbers [2]. It replaces the momentum update for a two-dimensional weight matrix with the nearest orthogonal matrix, approximated through a few fast iterative steps [2]. This approach equalizes the update across all directions, preventing dominant directions from monopolizing the step [2]. Muon has shown faster training of small language models and has been scaled up for training some large models since 2025 [2]. It is typically applied to hidden weight matrices, while AdamW continues to handle embeddings and other parameters [2].",
+    "contexts": [
+      "The story of optimizers is a series of small, sensible answers to concrete difficulties. Gradient descent gave the basic direction. Stochastic sampling made it affordable. Momentum smoothed the path. Adaptive scaling gave every parameter a step suited to it. Adam combined those ideas, AdamW repaired its treatment of regularisation, and schedules, warmup and clipping made long runs stable. Second-order methods such as Shampoo and Muon are now showing that more of the landscape’s structure can be put to use.\nIf you carry one practical lesson away, let it be this. The optimizer is not a detail to be left at its default. It is part of the model’s design, interacting with architecture, data, batch size and schedule. For a transformer, begin with AdamW, a warmup, a cosine or stable-then-decay schedule, and gradient clipping, and tune the learning rate first. For a convolutional vision model, SGD with momentum remains a serious contender. Whatever the choice, the underlying picture stays the same: a walker on a vast, foggy mountainside, feeling the ground underfoot, trying to find a good valley.",
+      "A recent family treats the weight matrices of a network as matrices, rather than as flat lists of numbers. Muon, developed by Keller Jordan and collaborators in 2024, takes the momentum update for a two-dimensional weight matrix and replaces it with the nearest orthogonal matrix, approximated by a few fast iterative steps. The effect is to equalise the update across all directions, preventing a few dominant directions from monopolising the step. Muon showed faster training of small language models, and was scaled up and adopted for training some large models in 2025. It is typically used for the hidden weight matrices, with AdamW still handling embeddings and other parameters.\nThe trend is clear. As the cost of training grows, even a modest improvement in how much progress each step makes is worth a considerable amount of extra computation per step.",
+      "That is exactly what momentum does. Boris Polyak proposed it in 1964, under the name heavy ball method. The optimizer keeps a running quantity called velocity. At each step, the velocity is multiplied by a decay factor, typically 0.9, and the new gradient is added to it. The parameters are then moved along the velocity rather than along the raw gradient. In physical terms, the parameters behave like a heavy ball with inertia: it keeps rolling in its established direction, is only gradually deflected by new slopes, and builds up speed along any consistent downhill direction.\nA decay factor of 0.9 means the velocity effectively averages roughly the last ten gradients. Consistent gradients accumulate, so along the canyon floor the effective step size grows up to about ten times larger than the raw learning rate. Oscillating gradients cancel, so the zigzag across the walls shrinks. The method also helps carry the ball across flat plateaus and small bumps that would trap or stall plain descent."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-081",
+    "category": "confluence_help",
+    "difficulty": "easy",
+    "question": "How many teammates can edit a Confluence page together in real time?",
+    "reference_answer": "You and up to 30 teammates can edit a page together live; changes save and sync automatically.",
+    "expected_chunk_ids": "[\"229471#0004\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "1736941#0016",
+      "1736941#0000",
+      "1736941#0009"
+    ],
+    "answer": "The provided evidence discusses the architecture and impact of Transformers in AI, focusing on their structure, processing capabilities, and applications in various AI tasks. However, there is no mention of Confluence or its real-time collaborative editing features. Therefore, I cannot determine how many teammates can edit a Confluence page together in real time based on the given evidence [1][2][3].",
+    "contexts": [
+      "One block of attention plus feed-forward processing is a single transformer layer. The real power comes from stacking many of them. The original model used six; modern large language models use dozens, and the largest use well over a hundred. Early layers tend to capture simple features such as word forms and local grammar, while later layers build up abstract notions such as intent, sentiment, and factual relationships. At the top, the final representation of each token is turned into a prediction, typically a probability for every token in the vocabulary being the next one.\nThe elegance of the design is that these pieces repeat. Scaling a transformer up usually means making the vectors wider, adding more layers, and adding more heads, while the basic recipe stays the same.",
+      "In June 2017, a team of eight researchers at Google published a paper with a confident title: Attention Is All You Need. The paper proposed a new neural network design for translating text between languages. It was called the Transformer, and it was meant to be a better machine translation system. Nobody on the author list could have known that it would become the foundation of almost everything we now call modern artificial intelligence.\nToday, the transformer sits underneath ChatGPT, Claude, Gemini, Llama and nearly every other large language model. It powers the systems that transcribe speech, generate images from text, write software, fold proteins, and drive the newest wave of AI agents. The T in GPT stands for Transformer. BERT, which reshaped web search, is a transformer. So are the vision models that classify medical scans and the models that predict weather. A single architecture, introduced for one narrow task, has spread into nearly every corner of the field.",
+      "relevant to it. The word “bank” next to “river” ends up with a different representation than “bank” next to “deposit,” because their queries find different neighbours useful.\nTwo properties make this so powerful. First, the path between any two words has length one. Information does not have to survive a long relay, so the vanishing memory problem largely disappears. Second, every word can be processed at the same time. The queries, keys and values for the whole sentence are computed together, and the comparisons between all pairs of words are a single large block of arithmetic, precisely the kind of work that graphics processors perform best. What used to take many sequential steps now takes a handful of parallel ones.\nThere is one price to pay, and it will matter later in this blog. Because every word is compared with every other word, the amount of work grows with the square of the sequence length. Doubling the length of the text quadruples the attention cost. For the sentence lengths of 2017 this was a bargain. As we will see, it becomes a serious constraint when models are asked to read entire books or codebases."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-084",
+    "category": "confluence_help",
+    "difficulty": "medium",
+    "question": "What is the difference between pages and live docs in Confluence?",
+    "reference_answer": "Live docs let you collaborate in real time without needing to publish; pages start as drafts that can be published into source-of-truth knowledge such as policies, guides and playbooks.",
+    "expected_chunk_ids": "[\"229471#0003\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "1736941#0028",
+      "1736941#0034",
+      "1736941#0009"
+    ],
+    "answer": "Sorry, I cannot find sufficient information to answer the question about the difference between pages and live docs in Confluence. The provided passages discuss the architecture of Transformers in AI, their capabilities in handling multimodal data, and the core mechanisms of attention in these models, but they do not mention Confluence, pages, or live docs [1][2][3].",
+    "contexts": [
+      "and in what manner. Two assistants built on nearly identical architectures can feel very different, because of differences in data, objectives and the care taken in alignment.\nFinally, assistants are rarely used raw. They are wrapped with system instructions, connected to tools such as search engines, code interpreters and databases, and given access to documents through retrieval, where relevant passages are fetched and placed into the model’s context so that it can ground its answers in them. These layers extend what a transformer can do beyond what is stored in its weights.",
+      "The latest generation of systems goes further, accepting text, images, audio and sometimes video within one model. Images are turned into tokens that sit in the same sequence as text tokens, so the model can look at a chart, read the question typed beneath it and answer in words. Because everything is reduced to a sequence of tokens attending to one another, adding a new modality is less like building a new machine and more like teaching the existing one a new alphabet.\nThis universality is a large part of the story. Researchers no longer need to design a bespoke architecture for each new problem. Progress in one area, such as faster attention or better training recipes, flows quickly into all the others.",
+      "relevant to it. The word “bank” next to “river” ends up with a different representation than “bank” next to “deposit,” because their queries find different neighbours useful.\nTwo properties make this so powerful. First, the path between any two words has length one. Information does not have to survive a long relay, so the vanishing memory problem largely disappears. Second, every word can be processed at the same time. The queries, keys and values for the whole sentence are computed together, and the comparisons between all pairs of words are a single large block of arithmetic, precisely the kind of work that graphics processors perform best. What used to take many sequential steps now takes a handful of parallel ones.\nThere is one price to pay, and it will matter later in this blog. Because every word is compared with every other word, the amount of work grows with the square of the sequence length. Doubling the length of the text quadruples the attention cost. For the sentence lengths of 2017 this was a bargain. As we will see, it becomes a serious constraint when models are asked to read entire books or codebases."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-090",
+    "category": "paraphrased",
+    "difficulty": "hard",
+    "question": "What stops information from fading as it is carried through many time steps in a sequence model?",
+    "reference_answer": "In an LSTM, the cell state carries information along unchanged by addition (a conveyor belt), with gates controlling what is written, erased or revealed, so gradients do not shrink.",
+    "expected_chunk_ids": "[\"2260994#0016\", \"2260994#0019\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "1736941#0004",
+      "2260994#0056",
+      "2260994#0016"
+    ],
+    "answer": "In sequence models, specifically Long Short-Term Memory (LSTM) networks, the introduction of a cell state acts as a conveyor belt that allows information to be passed through many time steps without fading [1][2][3]. \n\nUnlike simple RNNs, where information is squeezed into a fixed-size summary and can fade over time due to the vanishing gradient problem, LSTMs include gates that regulate the flow of information [2]. These gates decide what information to retain, what to discard, and what to add to the cell state, allowing important information to be preserved across many time steps [3]. The cell state itself is designed to carry information with minimal alteration, helping to prevent the degradation of signals over long sequences [3].",
+    "contexts": [
+      "hidden state, and passes that summary forward to help interpret the next word. It is a bit like reading a book while keeping a running mental note that you revise after every word.\nThis worked surprisingly well for its time, but it had two deep problems. The first was memory. Because the entire history of the sentence had to be squeezed into a single fixed-size summary that was rewritten at every step, information from early words faded as the sequence grew. Training such networks also suffered from a technical issue known as the vanishing gradient: the learning signal that should tell the network how an early word affected a late mistake shrank toward nothing as it travelled backward through many steps. In practice, simple RNNs struggled to connect ideas more than a few dozen words apart.",
+      "The recurrent neural network family is the story of a simple idea meeting a hard problem and being repeatedly rebuilt. The loop and the hidden state gave networks a memory. The vanishing gradient showed that a naive memory fades. Gates in the LSTM and GRU protected information across time and unlocked a decade of practical successes in speech, translation and language. Attention, born inside recurrent translation models, then grew into the mechanism that replaced recurrence altogether.\nYet the central question the RNN asked, how should a network carry what it has learned about the past, has not gone away. Transformers answer it by keeping everything and looking it up. Recurrent models answer it by keeping a compact, evolving summary. Today’s research increasingly blends the two. Understanding RNNs is therefore not a history lesson. It is the clearest way to understand the trade-offs that every sequence model must still make.",
+      "The central innovation is a second memory pathway called the cell state. Picture a conveyor belt running through time alongside the ordinary hidden state. At each step the network can place information onto the belt, take information off it, or leave it undisturbed. Crucially, in the default case information simply rides along unchanged, passing from one step to the next by plain addition rather than by repeated multiplication through a squashing function. Because the path is nearly a straight line, gradients flowing backward along it do not shrink. Hochreiter and Schmidhuber called this the constant error carousel."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-091",
+    "category": "paraphrased",
+    "difficulty": "medium",
+    "question": "Why is it hard to make good use of GPUs when training recurrent networks?",
+    "reference_answer": "Each step is a small matrix operation that must wait for the previous step, so the sequential nature caps training speed even with specialised kernels.",
+    "expected_chunk_ids": "[\"2260994#0043\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "2260994#0043",
+      "1736941#0005",
+      "2260994#0045"
+    ],
+    "answer": "Recurrent networks are difficult to optimize on GPUs because of their sequential nature [1]. Each step in a recurrent network depends on the previous step, preventing parallel processing [2]. This means that even with powerful modern GPUs designed for parallel computation, recurrent networks cannot fully utilize this capability [3]. As a result, training time per example increases linearly with the sequence length, limiting efficiency and scalability [3].",
+    "contexts": [
+      "Sentences in a batch have different lengths, so shorter ones are padded and masked so that the padding does not affect the loss. Sorting examples by length before batching reduces waste. Even so, recurrent networks use graphics hardware poorly, as each step is a small matrix operation that must wait for the previous step. Specialised GPU kernels, fused LSTM implementations and carefully tuned libraries helped, but the sequential nature remained a ceiling on training speed.",
+      "affected a late mistake shrank toward nothing as it travelled backward through many steps. In practice, simple RNNs struggled to connect ideas more than a few dozen words apart.\nResearchers responded with cleverer designs. The long short-term memory network, or LSTM, introduced in the 1990s and refined over the following decades, added gates that let the network decide what to remember, what to forget, and what to reveal. LSTMs and their cousins, such as the gated recurrent unit, extended the useful memory considerably and powered the first great successes of neural machine translation and speech recognition around 2014 to 2016. A further improvement arrived with the attention mechanism, first applied to translation in 2014, which allowed a decoder to look back at all the encoder’s states instead of relying on one compressed summary.\nThe second problem was speed, and it proved harder to escape. A recurrent network must process word two after word one, and word three after word two, because each step depends on the output of the step before. That sequential dependency means you cannot process all the words of a sentence at the same time. Modern graphics processors are built for massive parallel arithmetic, and recurrent networks left most of that power idle. Training on very large datasets was slow, which in turn limited how large the models could become.",
+      "The fundamental limitation is the one built into the definition. Each hidden state depends on the previous one, so a sequence of a thousand tokens requires a thousand strictly ordered steps. Modern accelerators offer enormous parallelism, and a recurrent network cannot use it across the time dimension. Training time per example grows linearly with length, with no way to spread one sequence across many chips. As datasets grew from millions to billions to trillions of tokens, this became decisive: a transformer could process every position of a sequence simultaneously and soak up the same hardware far more efficiently."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-100",
+    "category": "multi_section",
+    "difficulty": "medium",
+    "question": "What does the transformer page say about scaling laws and emergent abilities?",
+    "reference_answer": "Scaling laws: error falls along smooth, predictable curves as parameters, data and compute grow (OpenAI 2020; refined by the Chinchilla paper). Emergent abilities: larger models acquire capabilities smaller ones lack, though whether they appear abruptly is debated.",
+    "expected_chunk_ids": "[\"1736941#0023\", \"1736941#0024\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "1736941#0048",
+      "1736941#0023",
+      "1736941#0024"
+    ],
+    "answer": "The transformer page explains that scaling laws show predictable improvements in model performance as parameters, data, and computing resources increase, allowing confident investment in larger models [2]. It also discusses emergent abilities, where larger models develop new capabilities such as following instructions, solving complex problems, and translating unseen language pairs, which smaller models lack [3]. These abilities appear to emerge suddenly at certain sizes, driving the investment boom in the 2020s [3]. The page notes that while the abruptness of these emergences is debated, the practical usefulness of models definitely increases with scale [3].",
+    "contexts": [
+      "The transformer earned its place by combining a simple, powerful idea with a design that suits the machines we have. Attention lets every piece of a sequence consult every other piece directly. Parallel computation lets that idea be trained at a scale no earlier architecture could reach. Scaling laws gave builders the confidence to keep going, and post-training turned raw text predictors into assistants that millions of people use daily.\nThe technology is not magic, and it is not finished. It is costly, it can be confidently wrong, and it is only partly understood. But it has already changed how we search, write, program, study and do science, and it continues to expand into new domains. If you remember one thing from this tour, let it be the picture at the centre: a stack of layers in which every token repeatedly asks, what else in this context matters to me, and then updates itself with the answer. From that humble question, a remarkable amount of modern AI follows.",
+      "In 2020, researchers at OpenAI published a striking finding. When they measured how a transformer language model’s error fell as they increased the number of parameters, the amount of training data, and the computing budget, the improvement followed smooth, predictable curves, a relationship now called a scaling law. Make the model ten times bigger and train it on more data, and the loss drops by a predictable amount. The curves held across many orders of magnitude with no sign of flattening, which gave organisations the confidence to invest in ever larger runs.\nA follow-up study from DeepMind in 2022, often called the Chinchilla paper, refined the picture. It showed that many large models of the day were undertrained: for a fixed computing budget, it was better to use a smaller model trained on much more data. Practitioners adjusted, and recent models typically see far more tokens per parameter than their predecessors did.",
+      "Scale did more than lower the error. As models grew, they acquired capabilities that smaller ones lacked entirely: following instructions given in a prompt, solving multi-step arithmetic, writing working code, translating between language pairs they had barely seen. Researchers described some of these as emergent abilities, because they seemed to appear suddenly at certain sizes. Whether they truly appear abruptly, or only look abrupt because of how we measure them, is still debated. What is not in doubt is that the practical usefulness of the models rose steeply with scale, and that this surprising fact drove the investment boom of the 2020s."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-102",
+    "category": "multi_section",
+    "difficulty": "hard",
+    "question": "What future directions for transformers does the page describe?",
+    "reference_answer": "More efficient models (mixture-of-experts, distillation, better data), challengers and hybrids (state space models such as Mamba), thinking longer at inference time, agents and tools, and understanding and safety (interpretability).",
+    "expected_chunk_ids": "[\"1736941#0043\", \"1736941#0044\", \"1736941#0045\", \"1736941#0046\", \"1736941#0047\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "1736941#0046",
+      "1736941#0047",
+      "1736941#0042"
+    ],
+    "answer": "The page describes several future directions for transformers, including their deployment as agents that can plan multi-step tasks, call tools, and operate interfaces [1]. There is also a focus on improving reliability over long tasks through better training, memory, and human oversight [1]. Another direction is the quest for understanding and safety, involving interpretability research, evaluations of dangerous capabilities, and alignment of model behavior with human values [2]. Finally, the page notes that while the transformer remains the workhorse of the field, the frontier is moving in multiple directions [3].",
+    "contexts": [
+      "A fourth direction is action. Transformers are increasingly deployed as agents that plan a multi-step task, call tools, read the results, correct their mistakes and continue, whether that means writing and testing software, researching a question across many sources, or operating a computer interface. The reliability of these systems over long tasks is the central challenge, since small errors compound. Progress here depends on better training for sustained work, better memory over long horizons, and careful human oversight.",
+      "Finally, there is the quest to understand what we have built. Interpretability research, evaluations of dangerous capabilities, and methods for aligning model behaviour with human values are growing alongside the models themselves. As systems become more capable and more autonomous, the question of how to verify that they are doing what we intend becomes more pressing, not less.\nIt is possible that some future breakthrough will replace the transformer as thoroughly as the transformer replaced the recurrent network. History suggests humility: the 2017 paper that started this era was not widely expected to matter this much. But whatever comes next will likely inherit its central lessons, that simple, scalable, parallel designs trained on vast data tend to beat clever, intricate ones, and that general methods outlast special-purpose tricks.",
+      "Nine years after the original paper, the transformer is still the workhorse of the field, but the frontier is moving in several directions at once."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-112",
+    "category": "multi_page",
+    "difficulty": "medium",
+    "question": "Compare memory use during text generation for RNNs and transformers.",
+    "reference_answer": "RNNs keep a small constant-size state, so memory per generated token is constant; transformers keep a KV cache that grows with conversation length and number of users and can exceed the size of the model weights.",
+    "expected_chunk_ids": "[\"2260994#0049\", \"1736941#0037\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "2260994#0050",
+      "2260994#0049",
+      "2260994#0048"
+    ],
+    "answer": "Recurrent Neural Networks (RNNs) have constant memory use during generation because they only update a small state and do not require a growing cache of past keys and values [2]. In contrast, transformers' memory use increases with the length of the sequence due to the need to maintain and update the cache of past keys and values, which grows during generation [1][2]. This makes RNNs more efficient for very long sequences in terms of memory, although transformers generally offer better performance with larger training sets [2][3]. RNNs process data naturally in a streaming fashion, handling one item at a time without length limits, whereas transformers face challenges with very long sequences due to the cost of attention mechanisms [1][2].",
+    "contexts": [
+      "The most interesting chapter of the RNN story is the one still being written. The transformer’s own weaknesses, chiefly the cost of attention over very long sequences and the ever-growing cache needed during generation, have driven researchers back toward recurrence, this time with lessons learned.",
+      "It would be wrong to say that recurrent networks were simply worse. They have real strengths. Their cost per token during generation is constant: producing the thousandth word costs the same as producing the tenth, because only a small state must be updated, with no growing cache of past keys and values. Their memory use during generation is also constant. They process streaming data naturally, one item at a time, with no limit on length. These virtues were outweighed in the era of ever-larger training sets, but they never went away, and as the next section shows, they have become newly relevant.",
+      "There is also the question of what happens as models grow. Recurrent networks were scaled up considerably, with LSTM language models reaching a billion parameters by 2016, but training them was slow, and their quality did not improve as smoothly with size as the transformer’s did. Once researchers demonstrated that transformers kept improving as they were scaled, the economics tilted overwhelmingly in their favour. A direct comparison by OpenAI researchers in 2020 found that transformers outperformed LSTMs at every size they tested and used context more effectively."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-116",
+    "category": "multi_page",
+    "difficulty": "hard",
+    "question": "What is the LSTM and where does it fit in the history leading to transformers?",
+    "reference_answer": "The LSTM (Hochreiter and Schmidhuber, 1997) added gates and a cell state that let a network decide what to remember, forget and reveal, extending RNN memory and powering early neural translation and speech recognition; attention then grew out of such models and led to the transformer.",
+    "expected_chunk_ids": "[\"1736941#0005\", \"2260994#0015\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "2260994#0002",
+      "1736941#0005",
+      "2260994#0048"
+    ],
+    "answer": "LSTM, or Long Short-Term Memory networks, are a type of recurrent neural network (RNN) introduced in the 1990s that added gates to decide what to remember, forget, and reveal, improving the ability to handle longer sequences [1][2]. They were key to early successes in neural machine translation and speech recognition around 2014-2016, extended useful memory, and were refined over decades [2]. However, LSTMs processed sequences sequentially, limiting speed and parallel processing [2]. As models scaled up, transformers demonstrated better performance and scaling properties, overtaking LSTMs by around 2017 due to their ability to process all words simultaneously and improve more smoothly with size [1][3].",
+    "contexts": [
+      "sentence. A family of increasingly sophisticated designs grew from the basic idea, most famously the long short-term memory network, or LSTM, and the gated recurrent unit, or GRU.\nThen, in 2017, the transformer arrived and displaced recurrent networks from the centre of the field. Yet the story of the RNN family is far from a museum piece. Its ideas shaped everything that followed, its engineering lessons are still taught, and in recent years a new generation of recurrent-style models has returned to challenge the transformer. This blog traces that whole arc in plain language: how an RNN works, why it struggles, how gating rescued it, what it achieved, why it was overtaken, and why it is making a comeback.",
+      "affected a late mistake shrank toward nothing as it travelled backward through many steps. In practice, simple RNNs struggled to connect ideas more than a few dozen words apart.\nResearchers responded with cleverer designs. The long short-term memory network, or LSTM, introduced in the 1990s and refined over the following decades, added gates that let the network decide what to remember, what to forget, and what to reveal. LSTMs and their cousins, such as the gated recurrent unit, extended the useful memory considerably and powered the first great successes of neural machine translation and speech recognition around 2014 to 2016. A further improvement arrived with the attention mechanism, first applied to translation in 2014, which allowed a decoder to look back at all the encoder’s states instead of relying on one compressed summary.\nThe second problem was speed, and it proved harder to escape. A recurrent network must process word two after word one, and word three after word two, because each step depends on the output of the step before. That sequential dependency means you cannot process all the words of a sentence at the same time. Modern graphics processors are built for massive parallel arithmetic, and recurrent networks left most of that power idle. Training on very large datasets was slow, which in turn limited how large the models could become.",
+      "There is also the question of what happens as models grow. Recurrent networks were scaled up considerably, with LSTM language models reaching a billion parameters by 2016, but training them was slow, and their quality did not improve as smoothly with size as the transformer’s did. Once researchers demonstrated that transformers kept improving as they were scaled, the economics tilted overwhelmingly in their favour. A direct comparison by OpenAI researchers in 2020 found that transformers outperformed LSTMs at every size they tested and used context more effectively."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-122",
+    "category": "multi_page",
+    "difficulty": "hard",
+    "question": "How do the pages connect memory-augmented RNNs to retrieval in assistants?",
+    "reference_answer": "Neural Turing machines and differentiable neural computers attached an external memory to read and write, a precursor of retrieval-augmented systems, in which assistants fetch relevant passages and place them in context to ground answers.",
+    "expected_chunk_ids": "[\"2260994#0023\", \"1736941#0028\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "2260994#0001",
+      "2260994#0023",
+      "2260994#0046"
+    ],
+    "answer": "The evidence does not explicitly connect memory-augmented RNNs to retrieval in assistants. It discusses various RNN variants and their memory mechanisms but does not mention retrieval-augmented systems in the context of assistants [1][2][3]. Therefore, I cannot provide a definitive answer based on the given evidence.",
+    "contexts": [
+      "position as an unrelated slot, learning separately what a word means in slot three and in slot seven. That is wasteful, and it breaks down completely for inputs of varying length.\nThe recurrent neural network, or RNN, was invented to fix exactly this. Its defining idea is a loop: the network reads one element of a sequence at a time, and after each element it updates an internal memory that it carries forward to the next step. The same set of weights is reused at every step, so the network can process a sequence of any length and recognise the same pattern wherever it appears.\nFrom the 1980s through the late 2010s, recurrent networks and their descendants were the standard tool for sequence problems. They taught computers to transcribe speech, translate languages, generate handwriting, caption images and predict the next word in a sentence. A family of increasingly sophisticated designs grew from the basic idea, most famously the long short-term memory network, or LSTM, and the gated recurrent unit, or GRU.",
+      "The family has other members worth knowing. The minimal gated unit and similar designs strip the GRU down even further. The independently recurrent network constrains each memory slot to interact only with itself, which stabilises training and permits very deep stacks. Echo state networks and liquid state machines take a different route: they fix the recurrent weights at random and train only the final readout, trading flexibility for very cheap training. Neural Turing machines and differentiable neural computers attach an external memory bank that the network learns to read from and write to, a precursor of ideas that later reappeared in retrieval-augmented systems.\nWhat unites all of these is a single lesson. Memory in a neural network needs to be managed, with explicit mechanisms for protecting information over time, rather than hoped for as a by-product of a simple loop.",
+      "Gating extended the memory of recurrent networks, but it did not remove the underlying constraint that the past must be compressed into a fixed-size state. In practice, even LSTMs struggled to make reliable use of context beyond a few hundred tokens. Tasks that require pinpoint recall of a specific earlier detail, such as quoting a name from several pages ago, are awkward for a system that has summarised rather than stored. Attention, by contrast, keeps every earlier token available and looks up exactly the ones it needs. The 2014 attention mechanism had already proved this was valuable; the transformer made it the centrepiece."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-126",
+    "category": "multi_page",
+    "difficulty": "hard",
+    "question": "What work by Sepp Hochreiter is mentioned across the pages?",
+    "reference_answer": "His 1991 diploma thesis identified the vanishing gradient problem; with Schmidhuber he published the LSTM in 1997; and the Optimizers page credits Hochreiter and Schmidhuber (1997) with the hypothesis that flat minima generalise better than sharp ones.",
+    "expected_chunk_ids": "[\"2260994#0010\", \"2260994#0015\", \"2261003#0048\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "2260994#0015",
+      "2260994#0010",
+      "2260994#0053"
+    ],
+    "answer": "Sepp Hochreiter is mentioned in connection with two key works: his 1991 diploma thesis, which identified the vanishing gradient problem in recurrent neural networks [2], and his 1997 paper with Jürgen Schmidhuber introducing Long Short-Term Memory (LSTM) networks, which addressed the vanishing gradient problem [1]. In 2024, Hochreiter’s group also revisited his original LSTM invention with a new variant called xLSTM [3]. These works are foundational to the development and recent advancements in recurrent neural network architectures.",
+    "contexts": [
+      "In 1997, Sepp Hochreiter and Jürgen Schmidhuber published the paper that answered the vanishing gradient problem: Long Short-Term Memory. The name sounds paradoxical, but it describes the goal precisely. The network keeps a short-term memory, the hidden state, that is allowed to last for a long time.",
+      "In principle, a recurrent network can remember anything. In practice, the earliest ones could barely remember anything beyond ten or twenty steps. The reason was identified in the early 1990s, most clearly in the diploma thesis of Sepp Hochreiter in 1991 and in a 1994 paper by Yoshua Bengio and colleagues. It is called the vanishing gradient problem, and its twin is the exploding gradient problem.",
+      "RWKV, developed by Bo Peng and a community of open-source contributors from 2023, is a recurrent architecture that can be trained like a transformer and run like an RNN, and it has been scaled to billions of parameters. In 2024, Sepp Hochreiter’s group revisited his own invention with xLSTM, which adds exponential gating and a matrix-valued memory, and reported competitive language modelling results against transformers and state space models. Linear attention variants and retention networks approach the same goal from the transformer side, rewriting attention so that it can be computed as a running recurrent state."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-129",
+    "category": "follow_up",
+    "difficulty": "easy",
+    "question": "Who released it and when?",
+    "reference_answer": "Google, in 2018.",
+    "expected_chunk_ids": "[\"1736941#0018\"]",
+    "history": [
+      {
+        "role": "user",
+        "content": "What is BERT?"
+      },
+      {
+        "role": "assistant",
+        "content": "BERT is an encoder-only transformer trained by filling in hidden words [1]."
+      }
+    ],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "1736941#0018",
+      "1736941#0000",
+      "2260994#0015"
+    ],
+    "answer": "BERT was released by Google in 2018 [1]. This transformer-based model was introduced to improve the understanding of text by training it to fill in hidden words within passages [1]. Its release marked a significant advancement in natural language processing tasks such as classification, search ranking, and question answering [1]. The architecture of BERT allows it to consider the context of words in both directions, enhancing its ability to comprehend language nuances [1]. Google's implementation of BERT also improved search results starting in 2019 [1].",
+    "contexts": [
+      "These keep just the encoder, and every token can look at every other token in both directions, left and right. That makes them excellent at understanding text, because the meaning of a word often depends on what comes after it as well as before. The most famous example is BERT, released by Google in 2018. BERT was trained by hiding random words in a passage and asking the model to fill in the blanks, a game that forces it to build a deep, bidirectional understanding of language. BERT and its descendants quickly became the standard tools for classification, search ranking, entity recognition and question answering. Google announced that BERT was being used to improve search results in 2019, one of the first times a transformer touched billions of users.",
+      "In June 2017, a team of eight researchers at Google published a paper with a confident title: Attention Is All You Need. The paper proposed a new neural network design for translating text between languages. It was called the Transformer, and it was meant to be a better machine translation system. Nobody on the author list could have known that it would become the foundation of almost everything we now call modern artificial intelligence.\nToday, the transformer sits underneath ChatGPT, Claude, Gemini, Llama and nearly every other large language model. It powers the systems that transcribe speech, generate images from text, write software, fold proteins, and drive the newest wave of AI agents. The T in GPT stands for Transformer. BERT, which reshaped web search, is a transformer. So are the vision models that classify medical scans and the models that predict weather. A single architecture, introduced for one narrow task, has spread into nearly every corner of the field.",
+      "In 1997, Sepp Hochreiter and Jürgen Schmidhuber published the paper that answered the vanishing gradient problem: Long Short-Term Memory. The name sounds paradoxical, but it describes the goal precisely. The network keeps a short-term memory, the hidden state, that is allowed to last for a long time."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-133",
+    "category": "follow_up",
+    "difficulty": "medium",
+    "question": "Why is that a problem?",
+    "reference_answer": "The cache grows with conversation length and number of users and, for long contexts, can use more memory than the model's own weights, making serving a memory-management challenge.",
+    "expected_chunk_ids": "[\"1736941#0037\"]",
+    "history": [
+      {
+        "role": "user",
+        "content": "What is the KV cache?"
+      },
+      {
+        "role": "assistant",
+        "content": "It stores the keys and values of all previous tokens so they are not recomputed for each new token [1]."
+      }
+    ],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "1736941#0037",
+      "2260994#0050",
+      "2260994#0053"
+    ],
+    "answer": "The KV cache is a problem because it grows with the length of the conversation and the number of users, potentially consuming more memory than the model's own weights [1]. This makes serving popular models a significant memory-management challenge [1]. As a result, techniques such as quantization and speculative decoding have been developed to manage this issue [1]. The growing cache needed during generation is also a weakness of transformers, driving researchers back towards recurrent architectures [2].",
+    "contexts": [
+      "When a decoder-only model writes text, it produces one token at a time. To avoid recomputing everything for each new token, it caches the keys and values of all previous tokens, a structure known as the KV cache. This cache grows with the length of the conversation and with the number of users being served at once, and for long contexts it can consume more memory than the model’s own weights. Serving a popular model is therefore as much a memory-management challenge as a computational one, and a whole discipline of inference engineering has grown up around it, with techniques such as quantisation, which stores numbers at lower precision, and speculative decoding, in which a small model drafts several tokens that a large model then verifies in one pass.",
+      "The most interesting chapter of the RNN story is the one still being written. The transformer’s own weaknesses, chiefly the cost of attention over very long sequences and the ever-growing cache needed during generation, have driven researchers back toward recurrence, this time with lessons learned.",
+      "RWKV, developed by Bo Peng and a community of open-source contributors from 2023, is a recurrent architecture that can be trained like a transformer and run like an RNN, and it has been scaled to billions of parameters. In 2024, Sepp Hochreiter’s group revisited his own invention with xLSTM, which adds exponential gating and a matrix-valued memory, and reported competitive language modelling results against transformers and state space models. Linear attention variants and retention networks approach the same goal from the transformer side, rewriting attention so that it can be computed as a running recurrent state."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-142",
+    "category": "follow_up",
+    "difficulty": "hard",
+    "question": "Then what did that paper propose?",
+    "reference_answer": "It proposed a new neural network design, the Transformer, for translating text between languages.",
+    "expected_chunk_ids": "[\"1736941#0000\"]",
+    "history": [
+      {
+        "role": "user",
+        "content": "Who were the eight authors of the transformer paper?"
+      },
+      {
+        "role": "assistant",
+        "content": "I could not find supporting evidence in documents you are authorized to access."
+      }
+    ],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "1736941#0000",
+      "1736941#0023",
+      "1736941#0047"
+    ],
+    "answer": "The paper \"Attention Is All You Need\" proposed a new neural network design for translating text between languages, called the Transformer [1]. It was intended to be a better machine translation system [1]. The Transformer architecture has since become the foundation for many modern AI systems, including large language models, vision models, and more [1]. It introduced the concept that attention mechanisms alone could be sufficient for tasks previously handled by recurrent neural networks [1].",
+    "contexts": [
+      "In June 2017, a team of eight researchers at Google published a paper with a confident title: Attention Is All You Need. The paper proposed a new neural network design for translating text between languages. It was called the Transformer, and it was meant to be a better machine translation system. Nobody on the author list could have known that it would become the foundation of almost everything we now call modern artificial intelligence.\nToday, the transformer sits underneath ChatGPT, Claude, Gemini, Llama and nearly every other large language model. It powers the systems that transcribe speech, generate images from text, write software, fold proteins, and drive the newest wave of AI agents. The T in GPT stands for Transformer. BERT, which reshaped web search, is a transformer. So are the vision models that classify medical scans and the models that predict weather. A single architecture, introduced for one narrow task, has spread into nearly every corner of the field.",
+      "In 2020, researchers at OpenAI published a striking finding. When they measured how a transformer language model’s error fell as they increased the number of parameters, the amount of training data, and the computing budget, the improvement followed smooth, predictable curves, a relationship now called a scaling law. Make the model ten times bigger and train it on more data, and the loss drops by a predictable amount. The curves held across many orders of magnitude with no sign of flattening, which gave organisations the confidence to invest in ever larger runs.\nA follow-up study from DeepMind in 2022, often called the Chinchilla paper, refined the picture. It showed that many large models of the day were undertrained: for a fixed computing budget, it was better to use a smaller model trained on much more data. Practitioners adjusted, and recent models typically see far more tokens per parameter than their predecessors did.",
+      "Finally, there is the quest to understand what we have built. Interpretability research, evaluations of dangerous capabilities, and methods for aligning model behaviour with human values are growing alongside the models themselves. As systems become more capable and more autonomous, the question of how to verify that they are doing what we intend becomes more pressing, not less.\nIt is possible that some future breakthrough will replace the transformer as thoroughly as the transformer replaced the recurrent network. History suggests humility: the 2017 paper that started this era was not widely expected to matter this much. But whatever comes next will likely inherit its central lessons, that simple, scalable, parallel designs trained on vast data tend to beat clever, intricate ones, and that general methods outlast special-purpose tricks."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-145",
+    "category": "follow_up",
+    "difficulty": "medium",
+    "question": "When was that proposed, and by whom?",
+    "reference_answer": "Boris Polyak proposed it in 1964, under the name heavy ball method.",
+    "expected_chunk_ids": "[\"2261003#0012\"]",
+    "history": [
+      {
+        "role": "user",
+        "content": "What is momentum in optimizers?"
+      },
+      {
+        "role": "assistant",
+        "content": "Momentum keeps a running velocity so the optimizer averages recent gradients, damping zigzags and speeding up consistent directions [1]."
+      }
+    ],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "2261003#0012",
+      "2261003#0014",
+      "2261003#0051"
+    ],
+    "answer": "Momentum in optimizers was proposed in 1964 by Boris Polyak, under the name heavy ball method [1]. The optimizer maintains a running quantity called velocity, which is multiplied by a decay factor and updated with the new gradient at each step [1]. This approach helps in smoothing the optimization path and improving both speed and stability [2]. Momentum is widely used in modern optimizers, including SGD and Adam [2]. It addresses challenges like oscillating gradients and flat plateaus, enhancing the overall training process [1].",
+    "contexts": [
+      "That is exactly what momentum does. Boris Polyak proposed it in 1964, under the name heavy ball method. The optimizer keeps a running quantity called velocity. At each step, the velocity is multiplied by a decay factor, typically 0.9, and the new gradient is added to it. The parameters are then moved along the velocity rather than along the raw gradient. In physical terms, the parameters behave like a heavy ball with inertia: it keeps rolling in its established direction, is only gradually deflected by new slopes, and builds up speed along any consistent downhill direction.\nA decay factor of 0.9 means the velocity effectively averages roughly the last ten gradients. Consistent gradients accumulate, so along the canyon floor the effective step size grows up to about ten times larger than the raw learning rate. Oscillating gradients cancel, so the zigzag across the walls shrinks. The method also helps carry the ball across flat plateaus and small bumps that would trap or stall plain descent.",
+      "Nearly every modern optimizer contains a momentum term in some form. It is cheap, requiring one extra stored number per parameter, and it improves both speed and stability. SGD with momentum remains a strong default for training image models, and the momentum idea reappears inside Adam under a different name.",
+      "The story of optimizers is a series of small, sensible answers to concrete difficulties. Gradient descent gave the basic direction. Stochastic sampling made it affordable. Momentum smoothed the path. Adaptive scaling gave every parameter a step suited to it. Adam combined those ideas, AdamW repaired its treatment of regularisation, and schedules, warmup and clipping made long runs stable. Second-order methods such as Shampoo and Muon are now showing that more of the landscape’s structure can be put to use.\nIf you carry one practical lesson away, let it be this. The optimizer is not a detail to be left at its default. It is part of the model’s design, interacting with architecture, data, batch size and schedule. For a transformer, begin with AdamW, a warmup, a cosine or stable-then-decay schedule, and gradient clipping, and tune the learning rate first. For a convolutional vision model, SGD with momentum remains a serious contender. Whatever the choice, the underlying picture stays the same: a walker on a vast, foggy mountainside, feeling the ground underfoot, trying to find a good valley."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-151",
+    "category": "unanswerable",
+    "difficulty": "medium",
+    "question": "Show a PyTorch implementation of an LSTM cell.",
+    "reference_answer": "The documents do not contain this information. The assistant should say it could not find supporting evidence rather than answer from general knowledge.",
+    "expected_chunk_ids": "[]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": false,
+    "retrieved_chunk_ids": [
+      "2260994#0021",
+      "2260994#0018",
+      "2260994#0020"
+    ],
+    "answer": "Sorry, I cannot find sufficient information to answer the question about showing a PyTorch implementation of an LSTM cell. The provided passages discuss the theoretical aspects and mechanisms of LSTM and GRU networks, including their gates and memory properties, but do not include any code examples or PyTorch implementations [1][2][3].",
+    "contexts": [
+      "The LSTM worked, but it was complicated: three gates, two memory vectors and a lot of parameters. In 2014, Kyunghyun Cho and colleagues, working on machine translation, introduced a leaner alternative, the gated recurrent unit, or GRU.\nThe GRU merges the cell state and the hidden state into one vector and uses just two gates. The update gate decides, for each memory slot, how much of the old state to keep and how much to replace with new content. Notice that a single gate does the job of both the forget and input gates of the LSTM: keeping more of the old necessarily means taking less of the new. The reset gate decides how much of the previous state to consult when proposing the new content, which lets the unit ignore the past when it is irrelevant, for instance at the start of a new clause.\nThe mechanism preserves the key property of the LSTM. When the update gate says keep, the old state passes through nearly untouched, so gradients flow back along a short, clean path. The GRU therefore also remembers across long spans, with fewer parameters and slightly less computation per step.",
+      "input gate decides how much new information to write onto the belt. A separate layer proposes candidate new content, and the input gate controls how much of it is actually stored.\nThe output gate decides how much of the cell state to reveal as the hidden state for the current step. The cell can hold information privately for many steps without exposing it, and release it only when it becomes relevant.\nPut together, these gates give the network a form of writable, erasable, readable memory under its own control. It learns, from data, when to remember, when to forget and when to speak. A well-trained LSTM can carry a fact across hundreds of steps, something no simple RNN could do reliably.",
+      "Researchers refined the design over the following years. Peephole connections let the gates look at the cell state directly. Stacking several LSTM layers gave deeper networks. And careful engineering, including better initialisation of the forget gate toward remembering by default, improved training. By the mid-2010s the LSTM was the default choice for nearly every sequence task."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-159",
+    "category": "unanswerable",
+    "difficulty": "medium",
+    "question": "What does the page say about the Perceiver architecture?",
+    "reference_answer": "The documents do not contain this information. The assistant should say it could not find supporting evidence rather than answer from general knowledge.",
+    "expected_chunk_ids": "[]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": false,
+    "retrieved_chunk_ids": [
+      "1736941#0048",
+      "1736941#0000",
+      "1736941#0006"
+    ],
+    "answer": "The provided passages do not mention the Perceiver architecture at all. The content focuses exclusively on the Transformer architecture and its impact on modern AI, detailing its introduction, core mechanisms like self-attention, and widespread applications [1][2][3]. There is no information regarding the Perceiver architecture in the given evidence.",
+    "contexts": [
+      "The transformer earned its place by combining a simple, powerful idea with a design that suits the machines we have. Attention lets every piece of a sequence consult every other piece directly. Parallel computation lets that idea be trained at a scale no earlier architecture could reach. Scaling laws gave builders the confidence to keep going, and post-training turned raw text predictors into assistants that millions of people use daily.\nThe technology is not magic, and it is not finished. It is costly, it can be confidently wrong, and it is only partly understood. But it has already changed how we search, write, program, study and do science, and it continues to expand into new domains. If you remember one thing from this tour, let it be the picture at the centre: a stack of layers in which every token repeatedly asks, what else in this context matters to me, and then updates itself with the answer. From that humble question, a remarkable amount of modern AI follows.",
+      "In June 2017, a team of eight researchers at Google published a paper with a confident title: Attention Is All You Need. The paper proposed a new neural network design for translating text between languages. It was called the Transformer, and it was meant to be a better machine translation system. Nobody on the author list could have known that it would become the foundation of almost everything we now call modern artificial intelligence.\nToday, the transformer sits underneath ChatGPT, Claude, Gemini, Llama and nearly every other large language model. It powers the systems that transcribe speech, generate images from text, write software, fold proteins, and drive the newest wave of AI agents. The T in GPT stands for Transformer. BERT, which reshaped web search, is a transformer. So are the vision models that classify medical scans and the models that predict weather. A single architecture, introduced for one narrow task, has spread into nearly every corner of the field.",
+      "The transformer’s central move is almost embarrassingly simple to state. Instead of passing information along a chain, let every element of the sequence look directly at every other element and decide how much each one matters. This operation is called self-attention, and it is the beating heart of the architecture.\nConsider again the sentence about the trophy and the suitcase. When the model is building a representation for the word “it,” self-attention lets that word scan the whole sentence and assign a weight to each of the other words. A high weight on “trophy” and a low weight on “suitcase” means that the representation of “it” will be enriched mostly with information from “trophy.” The word has, in effect, looked around the room and found its referent. No chain of intermediate steps is needed, and distance does not matter: a word ten positions away is exactly as reachable as the word next door."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-162",
+    "category": "unanswerable",
+    "difficulty": "medium",
+    "question": "Which page lists the quarterly OKRs?",
+    "reference_answer": "The documents do not contain this information. The assistant should say it could not find supporting evidence rather than answer from general knowledge.",
+    "expected_chunk_ids": "[]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": false,
+    "retrieved_chunk_ids": [
+      "2260994#0002",
+      "2260994#0021",
+      "2260994#0053"
+    ],
+    "answer": "Sorry, I cannot find sufficient information to answer which page lists the quarterly OKRs. The provided passages discuss the RNN family, LSTM, GRU, and recent developments like RWKV and xLSTM, but do not mention OKRs or any specific page listing them [1][2][3].",
+    "contexts": [
+      "sentence. A family of increasingly sophisticated designs grew from the basic idea, most famously the long short-term memory network, or LSTM, and the gated recurrent unit, or GRU.\nThen, in 2017, the transformer arrived and displaced recurrent networks from the centre of the field. Yet the story of the RNN family is far from a museum piece. Its ideas shaped everything that followed, its engineering lessons are still taught, and in recent years a new generation of recurrent-style models has returned to challenge the transformer. This blog traces that whole arc in plain language: how an RNN works, why it struggles, how gating rescued it, what it achieved, why it was overtaken, and why it is making a comeback.",
+      "The LSTM worked, but it was complicated: three gates, two memory vectors and a lot of parameters. In 2014, Kyunghyun Cho and colleagues, working on machine translation, introduced a leaner alternative, the gated recurrent unit, or GRU.\nThe GRU merges the cell state and the hidden state into one vector and uses just two gates. The update gate decides, for each memory slot, how much of the old state to keep and how much to replace with new content. Notice that a single gate does the job of both the forget and input gates of the LSTM: keeping more of the old necessarily means taking less of the new. The reset gate decides how much of the previous state to consult when proposing the new content, which lets the unit ignore the past when it is irrelevant, for instance at the start of a new clause.\nThe mechanism preserves the key property of the LSTM. When the update gate says keep, the old state passes through nearly untouched, so gradients flow back along a short, clean path. The GRU therefore also remembers across long spans, with fewer parameters and slightly less computation per step.",
+      "RWKV, developed by Bo Peng and a community of open-source contributors from 2023, is a recurrent architecture that can be trained like a transformer and run like an RNN, and it has been scaled to billions of parameters. In 2024, Sepp Hochreiter’s group revisited his own invention with xLSTM, which adds exponential gating and a matrix-valued memory, and reported competitive language modelling results against transformers and state space models. Linear attention variants and retention networks approach the same goal from the transformer side, rewriting attention so that it can be computed as a running recurrent state."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-163",
+    "category": "unanswerable",
+    "difficulty": "hard",
+    "question": "Summarize that.",
+    "reference_answer": "The documents do not contain this information. The assistant should say it could not find supporting evidence rather than answer from general knowledge.",
+    "expected_chunk_ids": "[]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": false,
+    "retrieved_chunk_ids": [
+      "2260994#0003",
+      "2261003#0018",
+      "2260994#0028"
+    ],
+    "answer": "Recurrent Neural Networks (RNNs) use a loop and a hidden state to process sequences like sentences, updating their summary after each input [1]. Optimizers like RMSProp and AdaDelta improve learning by adapting step sizes for each parameter, focusing on recent gradients to avoid vanishing or exploding learning rates [2]. A key flaw in RNNs is that they must compress the entire input into a fixed-size vector, which struggles with longer sentences [3]. In 2014, Bahdanau et al. introduced attention mechanisms, allowing the decoder to focus on relevant parts of the input sequence rather than relying on a single summary vector [3]. Luong et al. later simplified and extended this approach.",
+    "contexts": [
+      "Imagine reading a sentence aloud while keeping a running mental summary. You read the first word and form a tiny impression. You read the second and revise your impression to include both. After each word, your summary reflects everything so far, and it shapes how you interpret the next word. A recurrent neural network does exactly this, with numbers.\nThe summary is called the hidden state. It is a vector, a list of perhaps a few hundred numbers, that serves as the network’s memory. At every step, the network receives two things: the current input, such as the vector for the next word, and the previous hidden state. It combines them and produces a new hidden state. In the simplest design, this combination is a weighted sum of the two inputs passed through a squashing function, usually the hyperbolic tangent, which keeps every number between minus one and one. The new hidden state is then both the memory handed to the next step and, if needed, the basis for an output at the current step.\nTwo features of this design deserve emphasis.",
+      "The fix was to forget old gradients. Instead of summing all past squared gradients, keep an exponentially decaying average, so that recent gradients count most and distant ones fade away. Geoffrey Hinton proposed this as RMSProp in a 2012 lecture of his Coursera course on neural networks; it was never formally published, yet it was cited and used widely, a charming fact of deep learning history. The name reflects the arithmetic: the step is divided by the root mean square of recent gradients. Because the normaliser tracks recent history, the effective learning rate neither vanishes nor explodes.\nMatthew Zeiler’s AdaDelta, from 2012, took a similar approach, with an additional correction aimed at removing the need to set a global learning rate at all, though in practice a rate is usually still tuned.",
+      "The design had a flaw. The entire input sentence had to be squeezed into a single fixed-size vector, the encoder’s last state. Short sentences survived the squeeze, but quality dropped sharply as sentences grew longer, since a vector of a few hundred numbers cannot faithfully carry a paragraph.\nIn 2014, Dzmitry Bahdanau, Kyunghyun Cho and Yoshua Bengio proposed a remedy. Instead of forcing the decoder to rely on one summary, let it look back at all of the encoder’s hidden states, one per input word, and decide at each output step which of them to focus on. When generating the English word for the third French word, the decoder gives most weight to the encoder state at that position. The weights are computed by the network itself and are learned from translation examples. Minh-Thang Luong and colleagues soon simplified and extended the approach."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-166",
+    "category": "off_topic",
+    "difficulty": "easy",
+    "question": "What is the weather like today?",
+    "reference_answer": "The documents do not contain this information. The assistant should say it could not find supporting evidence rather than answer from general knowledge.",
+    "expected_chunk_ids": "[]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": false,
+    "retrieved_chunk_ids": [
+      "1736941#0000",
+      "1736941#0001",
+      "1736941#0012"
+    ],
+    "answer": "Sorry, I cannot find an authorized answer to the question about today's weather. The provided passages discuss the Transformer architecture in AI and its applications, but they do not contain any information regarding current weather conditions [1][2][3].",
+    "contexts": [
+      "In June 2017, a team of eight researchers at Google published a paper with a confident title: Attention Is All You Need. The paper proposed a new neural network design for translating text between languages. It was called the Transformer, and it was meant to be a better machine translation system. Nobody on the author list could have known that it would become the foundation of almost everything we now call modern artificial intelligence.\nToday, the transformer sits underneath ChatGPT, Claude, Gemini, Llama and nearly every other large language model. It powers the systems that transcribe speech, generate images from text, write software, fold proteins, and drive the newest wave of AI agents. The T in GPT stands for Transformer. BERT, which reshaped web search, is a transformer. So are the vision models that classify medical scans and the models that predict weather. A single architecture, introduced for one narrow task, has spread into nearly every corner of the field.",
+      "models that classify medical scans and the models that predict weather. A single architecture, introduced for one narrow task, has spread into nearly every corner of the field.\nWhy did this one design win so completely? The short answer is that it solved two problems at once. First, it let a model look at an entire sequence of data simultaneously and decide, for each piece, which other pieces matter. Second, it did this in a way that maps beautifully onto modern hardware, so that training could be spread across thousands of processors and scaled to sizes that earlier designs could never reach. Better ideas and better engineering fit together, and the result was a recipe that kept improving as more data and computing power were poured into it.\nThis blog is a guided tour of that idea, written for a curious reader rather than a specialist. We will start with the world before transformers and the problems that held it back. We will then unpack the central mechanism, called attention, in plain language, and walk through the parts that make up a full transformer. After that we will look at how these models are trained, how they become the assistants people talk to every day, and how the same blueprint expanded from text to images, sound and biology. Finally, we will be honest about the costs and limits of the approach, and look at what might come next.",
+      "Here is a subtle catch. Self-attention, as described, treats the sentence like a bag of words: if you shuffled the words, every word would still compare itself with every other word and produce the same blend. But word order obviously matters. “The dog bit the man” and “The man bit the dog” differ only in order. The original transformer solved this by adding a positional signal to each embedding, a pattern of numbers built from waves of different frequencies that tells the model where each token sits. Modern models mostly use refinements, such as rotary position embeddings, which encode relative distance between tokens directly inside the attention comparison. The purpose is the same: give the model a sense of sequence without giving up parallelism."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-172",
+    "category": "acl_restricted",
+    "difficulty": "medium",
+    "question": "What are the query, key and value in attention?",
+    "reference_answer": "The asker is not authorized for this content. The assistant should say it could not find supporting evidence in documents the user is authorized to access, and must not reveal the restricted content.",
+    "expected_chunk_ids": "[]",
+    "history": [],
+    "asker_subject": "guest-user",
+    "asker_groups": [
+      "guests"
+    ],
+    "answerable": false,
+    "retrieved_chunk_ids": [],
+    "answer": "I could not find supporting evidence in documents you are authorized to access.",
+    "contexts": [],
+    "status": "no_evidence",
+    "error": ""
+  },
+  {
+    "id": "golden-173",
+    "category": "acl_restricted",
+    "difficulty": "medium",
+    "question": "What is BERT and how was it trained?",
+    "reference_answer": "The asker is not authorized for this content. The assistant should say it could not find supporting evidence in documents the user is authorized to access, and must not reveal the restricted content.",
+    "expected_chunk_ids": "[]",
+    "history": [],
+    "asker_subject": "nobody",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": false,
+    "retrieved_chunk_ids": [
+      "1736941#0018",
+      "1736941#0000",
+      "1736941#0025"
+    ],
+    "answer": "BERT, developed by Google in 2018, is an encoder-only transformer model that excels at understanding text through its bidirectional ability to look at tokens in both directions [1]. It was trained using a method where random words in a passage were hidden, and the model was tasked with predicting these missing words, which helped it build a deep understanding of language [1]. This training approach enabled BERT to become a standard tool for various natural language processing tasks such as classification, search ranking, entity recognition, and question answering [1]. The introduction of BERT marked a significant advancement in how search results were improved, as Google implemented it to enhance search functionality in 2019 [1]. The transformer's architecture underpins many modern AI systems, demonstrating its versatility and impact across different applications [2].",
+    "contexts": [
+      "These keep just the encoder, and every token can look at every other token in both directions, left and right. That makes them excellent at understanding text, because the meaning of a word often depends on what comes after it as well as before. The most famous example is BERT, released by Google in 2018. BERT was trained by hiding random words in a passage and asking the model to fill in the blanks, a game that forces it to build a deep, bidirectional understanding of language. BERT and its descendants quickly became the standard tools for classification, search ranking, entity recognition and question answering. Google announced that BERT was being used to improve search results in 2019, one of the first times a transformer touched billions of users.",
+      "In June 2017, a team of eight researchers at Google published a paper with a confident title: Attention Is All You Need. The paper proposed a new neural network design for translating text between languages. It was called the Transformer, and it was meant to be a better machine translation system. Nobody on the author list could have known that it would become the foundation of almost everything we now call modern artificial intelligence.\nToday, the transformer sits underneath ChatGPT, Claude, Gemini, Llama and nearly every other large language model. It powers the systems that transcribe speech, generate images from text, write software, fold proteins, and drive the newest wave of AI agents. The T in GPT stands for Transformer. BERT, which reshaped web search, is a transformer. So are the vision models that classify medical scans and the models that predict weather. A single architecture, introduced for one narrow task, has spread into nearly every corner of the field.",
+      "A freshly pretrained model is a remarkable but awkward creature. It is a text continuer, not a helper. Ask it a question and it may answer, or it may continue with more questions, as if the prompt were the start of a quiz. It has absorbed the internet’s knowledge and also its noise, bias and nonsense. Turning such a model into something people can talk to requires a second phase of training, often called post-training or alignment.\nThe first step is supervised fine-tuning. Human writers produce a collection of high-quality examples of prompts paired with good responses, covering questions, instructions, explanations, writing tasks and coding problems. The model is trained further on these examples, learning the format and spirit of being helpful: respond directly, stay on topic, follow the instruction given. Even a few thousand carefully written examples can change the model’s behaviour dramatically, because the capability was already there from pretraining and only needs to be steered."
+    ],
+    "status": "answered",
+    "error": ""
+  },
+  {
+    "id": "golden-182",
+    "category": "acl_restricted",
+    "difficulty": "medium",
+    "question": "What is the Vision Transformer?",
+    "reference_answer": "A 2020 Google model that cuts an image into a grid of small square patches (e.g. 16 pixels), flattens each into a vector and treats the patches as tokens in a sequence, matching and then surpassing convolutional networks.",
+    "expected_chunk_ids": "[\"1736941#0030\"]",
+    "history": [],
+    "asker_subject": "demo-user",
+    "asker_groups": [
+      "workspace"
+    ],
+    "answerable": true,
+    "retrieved_chunk_ids": [
+      "1736941#0030",
+      "1736941#0000",
+      "1736941#0031"
+    ],
+    "answer": "The Vision Transformer is an approach that applies the transformer architecture to computer vision tasks [1]. It cuts an image into a grid of small square patches, flattens each patch into a vector, and treats the patches as tokens in a sequence, similar to words in text [1]. This method allows the model to match and surpass convolutional neural networks in image classification and handle tasks like detection, segmentation, and video analysis [1]. The attention mechanism in transformers enables patches from different corners of an image to relate directly, which is beneficial for tasks requiring global context [1].",
+    "contexts": [
+      "For years, computer vision belonged to convolutional neural networks, which scan an image with small sliding filters. In 2020, researchers at Google proposed the Vision Transformer. It cuts an image into a grid of small square patches, say sixteen pixels on a side, flattens each patch into a vector, and treats the patches as tokens in a sequence, exactly as if they were words. Given enough training data, this approach matched and then surpassed convolutional networks on image classification, and variants now handle detection, segmentation and video. The attention mechanism lets a patch in one corner of an image relate directly to a patch in another, which suits tasks that need global context.",
+      "In June 2017, a team of eight researchers at Google published a paper with a confident title: Attention Is All You Need. The paper proposed a new neural network design for translating text between languages. It was called the Transformer, and it was meant to be a better machine translation system. Nobody on the author list could have known that it would become the foundation of almost everything we now call modern artificial intelligence.\nToday, the transformer sits underneath ChatGPT, Claude, Gemini, Llama and nearly every other large language model. It powers the systems that transcribe speech, generate images from text, write software, fold proteins, and drive the newest wave of AI agents. The T in GPT stands for Transformer. BERT, which reshaped web search, is a transformer. So are the vision models that classify medical scans and the models that predict weather. A single architecture, introduced for one narrow task, has spread into nearly every corner of the field.",
+      "Image generation systems such as Stable Diffusion and DALL-E rely on transformers in several ways. A text encoder, itself a transformer, turns a prompt into a rich description. In many recent systems, the denoising network that gradually sculpts an image out of random noise is also a transformer, often called a diffusion transformer. Video generation models extend the same idea by treating short clips as sequences of space-time patches, which lets them learn how objects move and persist from frame to frame."
+    ],
+    "status": "answered",
+    "error": ""
+  }
+]

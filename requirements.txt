@@ -30,3 +30,8 @@ opentelemetry-instrumentation-fastapi==0.67b1
 opentelemetry-instrumentation-httpx==0.67b1
 opentelemetry-instrumentation-psycopg==0.67b1
 opentelemetry-instrumentation-botocore==0.67b1
+
+# RAGAS evaluation (app/ragas_eval.py)
+ragas>=0.4,<0.5
+langchain-aws>=1.0
+pandas>=2.0

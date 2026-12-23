@@ -183,7 +183,7 @@ Responses never contain stack traces or vendor error text. The full exception go
 
 ### Chat endpoint
 
-`/api/chat` currently has no error handling around the retrieval and LLM call. Planned changes:
+`/api/chat` handles failures around the history and answer steps (implemented; see `docs/error_handling.md` 3.1):
 
 - Wrap `chat()`: a Bedrock or Pinecone failure becomes 502 with a generic message.
 - Wrap the database calls: a connection failure becomes 503.
@@ -235,9 +235,9 @@ The admin token hash belongs in Secrets Manager or the ECS task secrets, not in 
 | `app/static/js/app.js`, `app/templates/index.html` | Token handling, 401/403 handling, admin-only views. |
 | `.env.example`, `infra/ecs-task-definition.json` | New variables and the admin secret. |
 | `docs/Postgres tables and fields reference.md`, `docs/error_handling.md` | Document the new columns and error codes. |
-| `test/test_auth.py` (new) | 44 tests with a faked database. `retieval_eval_metrics.py` does not import `Principal`, so it is unaffected. |
+| `test/test_auth.py` (new) | 44 tests with a faked database. `retrieval_eval_metrics.py` does not import `Principal`, so it is unaffected. |
 
-`app/graph.py` and `app/vector.py` need no change. They already take the principal as a parameter.
+`app/graph.py` and `app/vector.py` need no change. They already take the principal as a parameter. In the agent graph the principal stays in graph state and `agent_tools.run_tool` injects it into every tool: the model never supplies tenant, groups or subject, and arguments a tool does not declare are dropped. `get_page`, `get_neighbor_chunks`, `find_documents` and `keyword_search` read Postgres, which has no ACL, so they re-check access with `vector.accessible_chunk_ids` (the same `allowed_groups` / `owner_sub` fields the Pinecone filter uses) and fail closed. See `docs/AGENTIC_RAG.md` section 5.
 
 ## 12. Test plan
 

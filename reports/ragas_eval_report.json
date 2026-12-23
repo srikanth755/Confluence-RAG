@@ -1,0 +1,78 @@
+{
+  "answerable_only": true,
+  "n_rows_total": 38,
+  "n_excluded_unanswerable": 7,
+  "n_rows": 31,
+  "n_scored": 31,
+  "n_not_answered": 0,
+  "overall": {
+    "context_recall": 0.9054,
+    "context_precision": 0.8468,
+    "faithfulness": 0.9629,
+    "answer_relevancy": 0.6912
+  },
+  "by_category": {
+    "acl_restricted": {
+      "context_recall": 1.0,
+      "context_precision": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.7606
+    },
+    "confluence_help": {
+      "context_recall": 0.0,
+      "context_precision": 0.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.0
+    },
+    "follow_up": {
+      "context_recall": 1.0,
+      "context_precision": 1.0,
+      "faithfulness": 0.8786,
+      "answer_relevancy": 0.5023
+    },
+    "multi_page": {
+      "context_recall": 0.9167,
+      "context_precision": 0.875,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.5735
+    },
+    "multi_section": {
+      "context_recall": 0.7,
+      "context_precision": 0.2917,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8449
+    },
+    "normal_single_chunk": {
+      "context_recall": 1.0,
+      "context_precision": 0.9479,
+      "faithfulness": 0.9585,
+      "answer_relevancy": 0.8166
+    },
+    "paraphrased": {
+      "context_recall": 1.0,
+      "context_precision": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.804
+    }
+  },
+  "by_difficulty": {
+    "easy": {
+      "context_recall": 0.9231,
+      "context_precision": 0.9103,
+      "faithfulness": 0.9335,
+      "answer_relevancy": 0.7312
+    },
+    "hard": {
+      "context_recall": 0.8444,
+      "context_precision": 0.75,
+      "faithfulness": 0.9524,
+      "answer_relevancy": 0.6062
+    },
+    "medium": {
+      "context_recall": 0.9167,
+      "context_precision": 0.8264,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.6903
+    }
+  }
+}

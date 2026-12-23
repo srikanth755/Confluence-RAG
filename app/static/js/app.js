@@ -104,6 +104,7 @@
     let html = `<div class="bubble">${esc(text)}</div>`;
     if (role === 'assistant') {
       if (extra.status === 'no_evidence') html += '<span class="badge">no evidence found</span>';
+      if (extra.status === 'needs_clarification') html += '<span class="badge">needs clarification</span>';
       if (extra.status === 'guardrail_blocked') html += '<span class="badge">blocked by guardrail</span>';
       html += sourcesHtml(extra.sources);
       if (extra.messageId) {

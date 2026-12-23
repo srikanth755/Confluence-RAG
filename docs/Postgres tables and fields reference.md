@@ -179,7 +179,7 @@ These three tables record how each answer was produced and whether it helped. To
 
 ### query\_traces
 
-One row per question answered, covering the whole RAG pipeline for that turn.
+One row per question answered, covering the whole agent run for that turn (planner, tool calls, answer check). In agentic mode the timing and token fields are totals across all steps of the run.
 
 | Field | Type | Meaning | Example row |
 | --- | --- | --- | --- |
@@ -189,7 +189,7 @@ One row per question answered, covering the whole RAG pipeline for that turn.
 | assistant\_message\_id | bigint, FK to messages | The answer | 1042 |
 | user\_id | uuid, FK to users | Who asked | `c1d2e3f4-5a6b-4c7d-8e9f-0a1b2c3d4e5f` |
 | original\_query | text | Question as typed | How do I set up VPN on my Mac? |
-| rewritten\_query | text | Standalone search query after using chat history | macOS VPN client setup GlobalProtect |
+| rewritten\_query | text | The last search query the agent ran (its own standalone rewrite), or the question if it never searched | macOS VPN client setup GlobalProtect |
 | embedding\_model | text | Model that embedded the query | text-embedding-3-small |
 | pinecone\_index | text | Index searched | confluence-rag |
 | pinecone\_namespace | text | Namespace searched | confluence-dev |
@@ -197,34 +197,35 @@ One row per question answered, covering the whole RAG pipeline for that turn.
 | metadata\_filter | jsonb | Filter sent to Pinecone | `{"space_key":{"$eq":"IT"}}` |
 | reranker\_model | text | Reranker, if any | null |
 | llm\_model | text | Model that wrote the answer | claude-sonnet-5-5 |
-| prompt\_tokens | int | Tokens sent to the LLM | 3120 |
-| completion\_tokens | int | Tokens in the answer | 58 |
+| prompt\_tokens | int | Input tokens summed over the turn's LLM calls: planner, agent turns, retrieval and answer graders, and the final answer (not history summaries) | 3120 |
+| completion\_tokens | int | Output tokens summed over the same calls | 58 |
 | cost\_usd | numeric(10,6) | Cost of this turn | 0.010230 |
-| embed\_latency\_ms | int | Time to embed the query | 85 |
-| retrieval\_latency\_ms | int | Time for the Pinecone search | 140 |
-| rerank\_latency\_ms | int | Time to rerank | null |
-| llm\_latency\_ms | int | Time to generate the answer | 1850 |
+| embed\_latency\_ms | int | Time spent embedding queries, summed over all searches | 85 |
+| retrieval\_latency\_ms | int | Time for the Pinecone and keyword searches, summed | 140 |
+| rerank\_latency\_ms | int | Time spent reranking, summed | null |
+| llm\_latency\_ms | int | Time of the final answer call plus the agent's own tool-calling turns (planner and grader time are not included) | 1850 |
 | total\_latency\_ms | int | End to end | 2190 |
-| status | trace\_status | ok, no\_results or error | ok |
+| status | trace\_status | `ok` (answered, or the agent asked a clarifying question), `no_results` (no evidence found) or `error` | ok |
 | error\_message | text | Error, if any | null |
 | app\_version | text | App build that served it | 0.1.0 |
+| agent\_trace | jsonb | Agentic runs: planner intent and sub-questions, every tool call (name, arguments, latency, hit count, retrieval grade), step and tool counts, whether the deadline was hit, the answer grade and retry count, agent token totals. Added by migration `002` (`python scripts/migrate_agent_trace.py`); null on older rows. See [AGENTIC_RAG.md](AGENTIC_RAG.md#7-observability-and-stored-traces). | `{"intent":"document_question","agent_steps":2,"agent_log":[...]}` |
 | created\_at | timestamptz | When it ran | 2026-12-17 10:15:02+00 |
 
 The model name and cost above are illustrative.
 
 ### retrieved\_chunks
 
-One row per chunk Pinecone returned for a trace. The primary key is `(trace_id, rank)`. `chunk_id` is not a foreign key, so these logs survive re-indexing.
+One row per chunk returned by the agent's search tools (`search_confluence`, `keyword_search`) during a turn, across all searches and without duplicates. The primary key is `(trace_id, rank)`. `chunk_id` is not a foreign key, so these logs survive re-indexing. Pages read with `get_page`, neighbour chunks from `get_neighbor_chunks` and web results are not listed here; they appear in `query_traces.agent_trace`.
 
 | Field | Type | Meaning | Example row |
 | --- | --- | --- | --- |
 | trace\_id | uuid, FK to query\_traces | Trace it belongs to | `a9b8c7d6-e5f4-4a3b-9c2d-1e0f9a8b7c6d` |
-| rank | int | Position in the results, 1 = best | 1 |
+| rank | int | Order in which the chunk first appeared across the turn's searches, 1 = first (not a single score ranking when the agent searched more than once) | 1 |
 | chunk\_id | text | Pinecone record id | 98765432#0003 |
 | document\_id | uuid | Page it came from | `3b9e1f42-6c7a-4d1e-8b2f-9a0c5d7e6f13` |
-| vector\_score | real | Pinecone similarity score | 0.874 |
+| vector\_score | real | Pinecone similarity score (for keyword hits, the full-text rank) | 0.874 |
 | rerank\_score | real | Reranker score, if any | null |
-| used\_in\_prompt | boolean | Sent to the LLM as context | true |
+| used\_in\_prompt | boolean | Among the passages sent to the final answer call (at most `AGENT_MAX_PASSAGES`) | true |
 | cited\_in\_answer | boolean | Shown as a source in the answer | true |
 
 ### feedback

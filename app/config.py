@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     aws_s3_bucket_name:str=''
 
     bedrock_chat_model:str='amazon.nova-2-lite-v1:0'
+    aws_max_attempts:int=5  # boto3 adaptive retries (throttling, 5xx); the agent makes several Bedrock calls per question
+    aws_connect_timeout:int=5
+    aws_read_timeout:int=60  # one Bedrock call; the agent deadline is checked between calls
 
     bedrock_guardrail_id:str=''
     bedrock_guardrail_version:str=''
@@ -29,6 +32,25 @@ class Settings(BaseSettings):
     model_device:str='auto'  # 'auto', 'cpu' or 'cuda'
     model_use_fp16:bool=False  # enable only on GPU
     model_cache_dir:str=''  # HF cache dir; set to a mounted volume in Docker
+
+    # Agentic RAG (see app/agent_tools.py and the agent graph in app/graph.py)
+    agent_timeout_seconds:int=40  # soft deadline for one question, checked between steps; 0 = no deadline
+    agent_planner_enabled:bool=True  # route / rewrite / decompose the question before the loop (1 small LLM call)
+    agent_grade_answer:bool=True  # check the draft answer is grounded and complete (1 small LLM call per draft)
+    agent_answer_retries:int=1  # extra evidence-gathering rounds when the draft fails that check
+    agent_summarize_history:bool=True  # summarize turns older than MEMORY_TURNS instead of dropping them
+    agent_summary_max_messages:int=40  # how many older messages feed the summary
+    web_search_enabled:bool=False  # expose web_search to the agent (needs TAVILY_API_KEY). Sends queries to Tavily.
+    tavily_api_key:str=''
+    web_search_max_results:int=5
+    agent_max_steps:int=4  # max agent LLM turns (each may call several tools) before evidence gathering stops
+    agent_max_tool_calls:int=8  # hard cap on tool executions per question
+    bedrock_agent_model:str=''  # model for the tool-calling loop; empty = bedrock_chat_model
+    bedrock_grader_model:str=''  # model for grade_retrieval; empty = bedrock_chat_model
+    agent_grade_retrieval:bool=True  # grade each search_confluence result and hint the agent (extra LLM call)
+    agent_max_passages:int=10  # passages passed to the final answer prompt
+    agent_page_max_chars:int=6000  # get_page text limit
+    agent_tool_text_chars:int=700  # per-passage text shown to the agent in tool results
 
     max_upload_bytes:int=10485760
 

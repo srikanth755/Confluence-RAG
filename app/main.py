@@ -170,7 +170,7 @@ def ask(body: Ask, p: Principal = Depends(current_principal)):
         raise _http_error(exc, 'Could not start the conversation.') from exc
 
     try:
-        result = chat(p, body.question, history(conversation_id, p.user_id))
+        result = chat(p, body.question, history(conversation_id, p.user_id), input_checked=True)  # guardrail ran above
         if result['answer'] == 'The response was blocked by the sensitive-data output guardrail.':
             result.update(status='guardrail_blocked', sources=[])
         trace = result.pop('trace', {})

@@ -214,7 +214,7 @@ class ChatTests(Base):
 
     def patches(self, **over):
         base = dict(classify_input=lambda q: None, ensure_conversation=lambda *a: None, history=lambda *a: [],
-                    chat=lambda *a: {'answer': 'A [1]', 'sources': [], 'status': 'answered', 'trace': {}},
+                    chat=lambda *a, **k: {'answer': 'A [1]', 'sources': [], 'status': 'answered', 'trace': {}},
                     save_turn=lambda *a: (1, 2), save_trace=mock.Mock(return_value=uuid.uuid4()))
         base.update(over)
         stack = [mock.patch.object(main, k, v) for k, v in base.items()]
@@ -244,7 +244,7 @@ class ChatTests(Base):
         self.assertEqual(self.post().status_code, 404)
 
     def test_llm_failure_is_502_and_traced(self):
-        def boom(*a): raise RuntimeError('bedrock exploded: secret-internal-detail')
+        def boom(*a, **k): raise RuntimeError('bedrock exploded: secret-internal-detail')
         p = self.patches(chat=boom)
         r = self.post()
         self.assertEqual(r.status_code, 502)
@@ -269,10 +269,11 @@ class ChatTests(Base):
 
     def test_uses_callers_identity_not_a_default(self):
         seen = {}
-        def capture(p, q, hist): seen['p'] = p; return {'answer': 'ok', 'sources': [], 'status': 'answered', 'trace': {}}
+        def capture(p, q, hist, input_checked=False): seen.update(p=p, input_checked=input_checked); return {'answer': 'ok', 'sources': [], 'status': 'answered', 'trace': {}}
         self.patches(chat=capture)
         self.post()
         self.assertEqual((seen['p'].subject, seen['p'].user_id, seen['p'].groups), ('alice', MEMBER_ID, ('workspace',)))
+        self.assertTrue(seen['input_checked'])   # the API ran the guardrail, so the graph must not repeat it
 
 
 class FeedbackAndMessagesTests(Base):

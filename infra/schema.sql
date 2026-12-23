@@ -211,9 +211,10 @@ CREATE TABLE query_traces (
   status               trace_status NOT NULL DEFAULT 'ok',
   error_message        text,
   app_version          text,
+  agent_trace          jsonb,                    -- agentic mode: intent, tool calls, answer grade (migration 002)
   created_at           timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX query_traces_created_idx      ON query_traces (created_at DESC);
+CREATE INDEX query_traces_created_idx     ON query_traces (created_at DESC);
 CREATE INDEX query_traces_conversation_idx ON query_traces (conversation_id);
 CREATE INDEX query_traces_status_idx       ON query_traces (status) WHERE status <> 'ok';
 
