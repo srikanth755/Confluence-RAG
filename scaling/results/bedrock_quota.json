@@ -1,0 +1,56 @@
+[
+  {
+    "name": "Global cross-region model inference requests per minute for Amazon Nova 2 Lite",
+    "value": 20.0,
+    "adjustable": true,
+    "code": "L-D5F39C2F"
+  },
+  {
+    "name": "Model invocation max tokens per day for Amazon Nova 2 Lite (doubled for cross-region calls)",
+    "value": 216000000.0,
+    "adjustable": false,
+    "code": "L-210172B5"
+  },
+  {
+    "name": "(Model customization) Sum of on demand custom model deployment requests per minute for Amazon Nova 2 Lite",
+    "value": 20.0,
+    "adjustable": false,
+    "code": "L-3AE9B770"
+  },
+  {
+    "name": "(Model customization) Sum of on demand custom model deployment tokens per day for Amazon Nova 2 Lite",
+    "value": 216000000.0,
+    "adjustable": false,
+    "code": "L-88A6D90B"
+  },
+  {
+    "name": "Global cross-region model inference tokens per minute for Amazon Nova 2 Lite",
+    "value": 8000000.0,
+    "adjustable": true,
+    "code": "L-71C69B70"
+  },
+  {
+    "name": "Cross-region model inference requests per minute for Amazon Nova 2 Lite",
+    "value": 20.0,
+    "adjustable": false,
+    "code": "L-F06F1187"
+  },
+  {
+    "name": "(Model customization) Sum of on demand custom model deployment tokens per minute for Amazon Nova 2 Lite",
+    "value": 4000000.0,
+    "adjustable": false,
+    "code": "L-0704A05C"
+  },
+  {
+    "name": "Cross-region model inference tokens per minute for Amazon Nova 2 Lite",
+    "value": 8000000.0,
+    "adjustable": true,
+    "code": "L-C6F5908D"
+  },
+  {
+    "name": "Global cross-region model inference tokens per day for Amazon Nova 2 Lite",
+    "value": 432000000.0,
+    "adjustable": false,
+    "code": "L-AD940EDE"
+  }
+]

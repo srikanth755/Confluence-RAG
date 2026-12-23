@@ -1,0 +1,24 @@
+{
+  "unlocked": {
+    "mode": "unlocked",
+    "threads": 8,
+    "calls": 24,
+    "completed": 24,
+    "silent_fallbacks": 2,
+    "logged_reranker_failed": 2,
+    "wall_s": 38.8,
+    "top_hit_agrees_with_best_passage": 24,
+    "time": "2026-12-24 02:21:07"
+  },
+  "locked": {
+    "mode": "locked",
+    "threads": 8,
+    "calls": 24,
+    "completed": 24,
+    "silent_fallbacks": 0,
+    "logged_reranker_failed": 0,
+    "wall_s": 62.7,
+    "top_hit_agrees_with_best_passage": 24,
+    "time": "2026-12-24 02:23:19"
+  }
+}

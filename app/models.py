@@ -11,6 +11,10 @@ from app.observability import trace
 
 log = logging.getLogger(__name__)
 _load_lock = threading.Lock()
+# The HuggingFace fast tokenizer inside FlagReranker is not thread-safe: two requests scoring at once raise
+# "RuntimeError: Already borrowed", which rerank() would swallow and answer in vector order. The model is CPU-bound
+# and already uses every core, so running one scoring call at a time costs no throughput.
+_rerank_lock = threading.Lock()
 
 
 def _device():
@@ -88,7 +92,8 @@ def rerank(query, hits, top_n=None):
         return hits[:top_n]
     try:
         pairs = [[query, h['metadata'].get('text', '')] for h in hits]
-        scores = _reranker().compute_score(pairs, normalize=True, max_length=1024)
+        with _rerank_lock:
+            scores = _reranker().compute_score(pairs, normalize=True, max_length=1024)
         if not isinstance(scores, list):
             scores = [scores]
         for h, sc in zip(hits, scores):

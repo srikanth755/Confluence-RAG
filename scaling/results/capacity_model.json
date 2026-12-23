@@ -1,0 +1,66 @@
+{
+  "assumptions": {
+    "registered_users": 200,
+    "seconds_per_question": 34.0,
+    "converse_calls_per_question": {
+      "min": 6,
+      "typical": 8,
+      "heavy": 16
+    },
+    "searches_per_question": {
+      "min": 1,
+      "typical": 1.5,
+      "heavy": 4
+    },
+    "guardrail_calls_per_question": 2,
+    "db_checkouts_per_question": 10,
+    "bedrock_requests_per_min_quota": 20
+  },
+  "scenarios": [
+    {
+      "scenario": "normal busy hour",
+      "questions_per_min": 4.0,
+      "concurrent_questions": 2.3,
+      "bedrock_converse_rpm_typical": 32,
+      "bedrock_converse_rpm_heavy": 64,
+      "bedrock_quota_rpm": 20,
+      "quota_multiple_needed_typical": 1.6,
+      "max_questions_per_min_at_quota": 2.5,
+      "guardrail_calls_per_min": 8,
+      "pinecone_queries_per_s": 0.1,
+      "db_checkouts_per_s": 0.7,
+      "cpu_seconds_per_question_measured_here": 291.1,
+      "cores_busy_if_this_cpu": 19.4
+    },
+    {
+      "scenario": "peak 15 minutes",
+      "questions_per_min": 20.0,
+      "concurrent_questions": 11.3,
+      "bedrock_converse_rpm_typical": 160,
+      "bedrock_converse_rpm_heavy": 320,
+      "bedrock_quota_rpm": 20,
+      "quota_multiple_needed_typical": 8.0,
+      "max_questions_per_min_at_quota": 2.5,
+      "guardrail_calls_per_min": 40,
+      "pinecone_queries_per_s": 0.5,
+      "db_checkouts_per_s": 3.3,
+      "cpu_seconds_per_question_measured_here": 291.1,
+      "cores_busy_if_this_cpu": 97.0
+    },
+    {
+      "scenario": "stress: 40 concurrent",
+      "questions_per_min": 70.6,
+      "concurrent_questions": 40.0,
+      "bedrock_converse_rpm_typical": 565,
+      "bedrock_converse_rpm_heavy": 1129,
+      "bedrock_quota_rpm": 20,
+      "quota_multiple_needed_typical": 28.2,
+      "max_questions_per_min_at_quota": 2.5,
+      "guardrail_calls_per_min": 141,
+      "pinecone_queries_per_s": 1.76,
+      "db_checkouts_per_s": 11.8,
+      "cpu_seconds_per_question_measured_here": 291.1,
+      "cores_busy_if_this_cpu": 342.5
+    }
+  ]
+}

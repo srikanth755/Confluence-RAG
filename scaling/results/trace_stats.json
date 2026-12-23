@@ -1,0 +1,201 @@
+{
+  "columns_present": [
+    "agent_trace",
+    "app_version",
+    "assistant_message_id",
+    "completion_tokens",
+    "conversation_id",
+    "cost_usd",
+    "created_at",
+    "embed_latency_ms",
+    "embedding_model",
+    "error_message",
+    "llm_latency_ms",
+    "llm_model",
+    "metadata_filter",
+    "original_query",
+    "pinecone_index",
+    "pinecone_namespace",
+    "prompt_tokens",
+    "rerank_latency_ms",
+    "reranker_model",
+    "retrieval_latency_ms",
+    "rewritten_query",
+    "status",
+    "top_k",
+    "total_latency_ms",
+    "trace_id",
+    "user_id",
+    "user_message_id"
+  ],
+  "rows": {
+    "n": 9,
+    "first": "2026-12-22 17:45:42.721416+00:00",
+    "last": "2026-12-23 18:42:46.320482+00:00"
+  },
+  "by_status": [
+    {
+      "status": "ok",
+      "n": 8
+    },
+    {
+      "status": "no_results",
+      "n": 1
+    }
+  ],
+  "latency_ms": {
+    "total_latency_ms": {
+      "n": 9,
+      "avg": "89894",
+      "p50": "96519",
+      "p95": "182221",
+      "p99": "211531",
+      "max": 218859
+    },
+    "embed_latency_ms": {
+      "n": 7,
+      "avg": "4373",
+      "p50": "2768",
+      "p95": "10229",
+      "p99": "11013",
+      "max": 11209
+    },
+    "retrieval_latency_ms": {
+      "n": 7,
+      "avg": "3342",
+      "p50": "447",
+      "p95": "8995",
+      "p99": "9065",
+      "max": 9083
+    },
+    "rerank_latency_ms": {
+      "n": 7,
+      "avg": "103225",
+      "p50": "109444",
+      "p95": "172645",
+      "p99": "192863",
+      "max": 197917
+    },
+    "llm_latency_ms": {
+      "n": 7,
+      "avg": "2359",
+      "p50": "2671",
+      "p95": "3675",
+      "p99": "3893",
+      "max": 3948
+    }
+  },
+  "tokens_per_question": {
+    "prompt_tokens": {
+      "n": 9,
+      "avg": "2331",
+      "p50": "1130",
+      "p95": "6644",
+      "p99": "8068",
+      "max": 8424
+    },
+    "completion_tokens": {
+      "n": 9,
+      "avg": "261",
+      "p50": "209",
+      "p95": "632",
+      "p99": "661",
+      "max": 668
+    }
+  },
+  "agent": {
+    "agent_steps": {
+      "n": 3,
+      "avg": "1.00",
+      "p50": 1.0,
+      "p95": 1.0,
+      "max": "1"
+    },
+    "agent_tool_calls": {
+      "n": 3,
+      "avg": "2.00",
+      "p50": 1.0,
+      "p95": 3.6999999999999997,
+      "max": "4"
+    },
+    "answer_attempts": {
+      "n": 0,
+      "avg": null,
+      "p50": null,
+      "p95": null,
+      "max": null
+    },
+    "plan_ms": {
+      "n": 5,
+      "avg": "1050.60",
+      "p50": 1081.0,
+      "p95": 1283.4,
+      "max": "1304"
+    },
+    "agent_llm_ms": {
+      "n": 3,
+      "avg": "1327.33",
+      "p50": 1407.0,
+      "p95": 1472.7,
+      "max": "1480"
+    },
+    "answer_ms": {
+      "n": 0,
+      "avg": null,
+      "p50": null,
+      "p95": null,
+      "max": null
+    },
+    "agent_input_tokens": {
+      "n": 5,
+      "avg": "2531.20",
+      "p50": 2622.0,
+      "p95": 5495.2,
+      "max": "6096"
+    },
+    "agent_output_tokens": {
+      "n": 5,
+      "avg": "140.40",
+      "p50": 101.0,
+      "p95": 357.59999999999997,
+      "max": "421"
+    },
+    "timed_out": {
+      "timed_out": 3,
+      "total": 3
+    },
+    "retry_rate": {
+      "retried": 0,
+      "total": 0
+    }
+  },
+  "busiest_hours": [
+    {
+      "hour": "2026-12-23 18:00:00+00:00",
+      "questions": 5
+    },
+    {
+      "hour": "2026-12-22 18:00:00+00:00",
+      "questions": 2
+    },
+    {
+      "hour": "2026-12-22 17:00:00+00:00",
+      "questions": 2
+    }
+  ],
+  "busiest_minute": {
+    "minute": "2026-12-23 18:25:00+00:00",
+    "questions": 1
+  },
+  "distinct_users": {
+    "n": 2
+  },
+  "chunks_per_trace": {
+    "avg": "24.3"
+  },
+  "pool": {
+    "min": 1,
+    "max": 5,
+    "note": "app/db.py ConnectionPool(min_size=1, max_size=5)"
+  }
+}
