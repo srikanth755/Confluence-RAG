@@ -16,19 +16,18 @@ RUN pip install torch --index-url https://download.pytorch.org/whl/cpu \
 # Build with --build-arg PRELOAD_MODELS=false to skip and mount a volume at /models instead.
 ARG PRELOAD_MODELS=true
 ENV MODEL_CACHE_DIR=/models
-RUN mkdir -p /models
+# Create the non-root user and own the (empty) dirs BEFORE downloading, so no later
+# `chown -R` has to rewrite the multi-GB model files into a duplicate layer.
+RUN useradd --create-home appuser && mkdir -p /models /app && chown appuser /models /app
+USER appuser
 RUN if [ "$PRELOAD_MODELS" = "true" ]; then python -c "from huggingface_hub import snapshot_download as d; \
 d('BAAI/bge-m3', cache_dir='/models', allow_patterns=['*.json','*.txt','*.model','pytorch_model.bin','sentencepiece*','tokenizer*']); \
 d('BAAI/bge-reranker-v2-m3', cache_dir='/models', allow_patterns=['*.json','*.txt','*.model','model.safetensors','sentencepiece*','tokenizer*'])"; fi
 
-COPY app ./app
-COPY worker ./worker
-COPY scripts ./scripts
-COPY infra ./infra
-
-# Run as a non-root user.
-RUN useradd --create-home appuser && chown -R appuser /app /models
-USER appuser
+COPY --chown=appuser app ./app
+COPY --chown=appuser worker ./worker
+COPY --chown=appuser scripts ./scripts
+COPY --chown=appuser infra ./infra
 
 EXPOSE 8000
 
